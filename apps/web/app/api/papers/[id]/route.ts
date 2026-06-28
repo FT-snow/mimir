@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { fetchPaperContent } from '@/lib/services/arxiv-content'
+import { fallbackPapers as FALLBACK_PAPERS } from '@/lib/services/fallback-papers'
+
+interface PaperContentResponse {
+  paperId: string
+  title: string
+  abstract: string
+  authors: string[]
+  year?: number
+  citationCount?: number
+  sections?: { heading: string; content: string }[]
+  citations?: { title: string; authors: string; year?: number }[]
+  isFallback?: boolean
+  source: string
+}
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+
+    const fallback = FALLBACK_PAPERS.find((p) => p.id === id)
+    if (fallback) {
+      return NextResponse.json({
+        id: fallback.id,
+        title: fallback.title,
+        abstract: fallback.abstract,
+        authors: fallback.authors,
+        year: fallback.year,
+        field: fallback.field,
+        citationCount: fallback.citationCount,
+        doi: fallback.doi,
+        sections: [{ heading: "Abstract", body: fallback.abstract }],
+        citations: [],
+        contentSource: "abstract",
+        arxivUrl: null,
+        pdfUrl: null,
+      })
+    }
+
+    const isArxivId = /^\d{4}\.\d{4,5}(v\d+)?$/.test(id) || /^arxiv:/i.test(id)
+    if (!isArxivId) {
+      return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
+    }
+
+    const content = await fetchPaperContent(id)
+    return NextResponse.json({
+      paperId: id,
+      ...content,
+      source: 'arxiv',
+    })
+  } catch (error) {
+    console.error('Paper fetch error:', error)
+    return NextResponse.json({ error: 'Failed to fetch paper content' }, { status: 500 })
+  }
+}
