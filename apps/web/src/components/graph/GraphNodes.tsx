@@ -63,15 +63,14 @@ function EdgeTube({ source, target, weight, highlighted }: {
     return new THREE.TubeGeometry(curve, 6, radius, 4, false)
   }, [source, target, weight])
 
+  const baseOpacity = 0.08 + weight * 0.12
+
   useFrame((state) => {
     if (!ref.current) return
+    if (!highlighted) return
     const mat = ref.current.material as THREE.MeshBasicMaterial
-    if (highlighted) {
-      const pulse = 0.5 + Math.sin(state.clock.elapsedTime * 3) * 0.2
-      mat.opacity = pulse
-    } else {
-      mat.opacity = 0.08 + weight * 0.12
-    }
+    const pulse = 0.5 + Math.sin(state.clock.elapsedTime * 3) * 0.2
+    mat.opacity = pulse
   })
 
   return (
@@ -100,20 +99,20 @@ function NodeSphere({ node, degree, highlighted, connected, onClick, targetPos }
 
   useFrame((state) => {
     if (!groupRef.current || !ref.current) return
-    const dt = state.clock.elapsedTime
 
     if (progress.current < 1) {
-      progress.current = Math.min(progress.current + 0.012, 1)
+      progress.current = Math.min(progress.current + 0.04, 1)
       const t = easeOutCubic(progress.current)
       groupRef.current.position.set(
         targetPos[0] * t,
         targetPos[1] * t,
         targetPos[2] * t,
       )
+      return
     }
 
     if (highlighted || connected) {
-      const s = 1 + Math.sin(dt * 2.5) * 0.15
+      const s = 1 + Math.sin(state.clock.elapsedTime * 2.5) * 0.15
       ref.current.scale.setScalar(s)
     } else if (ref.current.scale.x !== 1) {
       ref.current.scale.setScalar(1)
@@ -265,7 +264,7 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
       .force("collision", d3Force3d.forceCollide().radius((d: any) => 1.2))
 
     simulation.stop()
-    for (let i = 0; i < 300; i++) simulation.tick()
+    for (let i = 0; i < 80; i++) simulation.tick()
 
     const result = simNodes.map((n: any, i: number) => ({
       ...nodes[i],

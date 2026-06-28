@@ -2,7 +2,7 @@
 
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, PerspectiveCamera, Sparkles } from "@react-three/drei"
-import { EffectComposer, Bloom, ChromaticAberration, Vignette } from "@react-three/postprocessing"
+import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing"
 import { Suspense, useState, useRef, useEffect } from "react"
 import * as THREE from "three"
 import GraphNodes from "./GraphNodes"
@@ -112,9 +112,6 @@ export default function GraphScene({
             luminanceSmoothing={0.08}
             intensity={0.5}
             mipmapBlur
-          />
-          <ChromaticAberration
-            offset={new THREE.Vector2(0.001, 0.001)}
           />
           <Vignette
             offset={0.35}
