@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+neo4j
+celery
+redis
+pydantic
+pydantic-settings
+python-dotenv
+httpx

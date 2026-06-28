@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.turbo/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Build output
+.next/
+dist/
+build/
+
+# Data
+data/
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated
+**/_generated/
