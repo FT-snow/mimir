@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { apiClient } from "@/lib/api"
 import { CloseIcon, ArrowUpRightIcon, FocusIcon } from "@/components/ui/icons"
+import { ErrorBoundary } from "@/components/error-boundary"
 
 const GraphCanvas = dynamic(
   () => import("@/components/graph/GraphCanvas"),
@@ -71,14 +72,16 @@ export default function GraphHubPage() {
   return (
     <div className="fixed inset-0 w-screen h-screen bg-bg-primary">
       <div className="absolute inset-0">
-        <GraphCanvas 
-          onNodeClick={handleNodeClick}
-          showEdges={showEdges}
-          showClusters={showClusters}
-          filterType={filterType}
-          autoRotate={true}
-          autoRotateSpeed={autoRotateSpeed}
-        />
+        <ErrorBoundary>
+          <GraphCanvas 
+            onNodeClick={handleNodeClick}
+            showEdges={showEdges}
+            showClusters={showClusters}
+            filterType={filterType}
+            autoRotate={true}
+            autoRotateSpeed={autoRotateSpeed}
+          />
+        </ErrorBoundary>
       </div>
 
       {/* Top bar */}
