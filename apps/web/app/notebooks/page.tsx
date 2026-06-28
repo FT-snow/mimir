@@ -60,7 +60,7 @@ function NotebooksContent() {
       createNotebook({ title: titleParam, content: baseContent, workspaceId })
         .then(async (id) => {
           try {
-            const res = await fetch("http://localhost:8000/api/summary", {
+            const res = await fetch("/api/summary", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ title: titleParam, abstract, authors }),

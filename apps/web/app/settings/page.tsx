@@ -14,7 +14,7 @@ export default function SettingsPage() {
                 API Configuration
               </h2>
               <p className="text-sm text-text-secondary">
-                Backend API: <span className="text-accent-warm">http://localhost:8000</span>
+                API: <span className="text-accent-warm">Same origin (Next.js routes)</span>
               </p>
             </div>
             <div className="border border-border bg-card p-5">

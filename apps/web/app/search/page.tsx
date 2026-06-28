@@ -117,7 +117,7 @@ export default function SearchPage() {
   const handleAddToGraph = async (paper: SearchResultPaper) => {
     setAddingToGraph(true);
     try {
-      const res = await fetch("http://localhost:8000/api/seed/cognee", {
+      const res = await fetch("/api/seed/cognee", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -166,7 +166,7 @@ export default function SearchPage() {
         workspaceId,
       });
 
-      fetch("http://localhost:8000/api/summary", {
+      fetch("/api/summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: paper.title, abstract, authors }),

@@ -22,7 +22,7 @@ export function ContradictionDetector({ content }: { content: string }) {
     setChecking(true)
     setChecked(true)
     try {
-      const res = await fetch("http://localhost:8000/api/detect/contradictions", {
+      const res = await fetch("/api/detect/contradictions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notebookContent: text }),

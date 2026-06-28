@@ -16,7 +16,7 @@ export function ResearchGapDetector({ content }: { content: string }) {
     setScanning(true)
     setScanned(true)
     try {
-      const res = await fetch("http://localhost:8000/api/detect/gaps", {
+      const res = await fetch("/api/detect/gaps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notebookContent: content }),
