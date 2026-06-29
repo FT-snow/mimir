@@ -209,7 +209,9 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
         clusterId: n.clusterId ?? 0,
         neighborCount: n.neighborCount ?? 0,
       }))
-      const rawEdges: GraphEdge[] = data.edges ?? []
+      const nodeIds = new Set(rawNodes.map(n => n.id))
+      const rawEdges: GraphEdge[] = (data.edges ?? [])
+        .filter((e: any) => nodeIds.has(e.source || e.sourceId) && nodeIds.has(e.target || e.targetId))
       const rawClusters: ClusterInfo[] = data.clusters ?? []
 
       setNodes(rawNodes)
