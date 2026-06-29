@@ -14,27 +14,27 @@ const GraphScene = dynamic(() => import("./GraphScene"), {
 export default function GraphCanvas({ 
   onNodeClick,
   showEdges = true,
-  showClusters = true,
   filterType = "all",
   autoRotate = true,
   autoRotateSpeed = 0.6,
+  onReady,
 }: { 
   onNodeClick?: (node: GraphNode) => void
   showEdges?: boolean
-  showClusters?: boolean
   filterType?: string
   autoRotate?: boolean
   autoRotateSpeed?: number
+  onReady?: () => void
 }) {
   return (
     <div className="w-full h-full">
       <GraphScene 
         onNodeClick={onNodeClick} 
         showEdges={showEdges}
-        showClusters={showClusters}
         filterType={filterType}
         autoRotate={autoRotate}
         autoRotateSpeed={autoRotateSpeed}
+        onReady={onReady}
       />
     </div>
   )

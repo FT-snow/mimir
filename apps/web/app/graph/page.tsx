@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { apiClient } from "@/lib/api"
@@ -34,40 +34,34 @@ type GraphStats = {
   fieldCount: number
 }
 
-type ConnectedNode = {
-  node: PaperNode
-  relationship: string
-}
-
 export default function GraphHubPage() {
   const router = useRouter()
   const [selectedNode, setSelectedNode] = useState<PaperNode | null>(null)
-  const [connectedNodes, setConnectedNodes] = useState<ConnectedNode[]>([])
   const [stats, setStats] = useState<GraphStats | null>(null)
   const [showEdges, setShowEdges] = useState(true)
-  const [showClusters, setShowClusters] = useState(true)
   const [filterType, setFilterType] = useState<string>("all")
   const [autoRotateSpeed, setAutoRotateSpeed] = useState(0.6)
-  const [searchQuery, setSearchQuery] = useState("")
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     apiClient.get("/api/graph/stats").then(setStats).catch(() => {})
   }, [])
 
-  const handleNodeClick = (node: PaperNode) => {
+  const handleNodeClick = useCallback((node: PaperNode) => {
     setSelectedNode(node)
-    setConnectedNodes([])
-  }
+  }, [])
 
-  const handleCloseSidebar = () => {
+  const handleCloseSidebar = useCallback(() => {
     setSelectedNode(null)
-    setConnectedNodes([])
-  }
+  }, [])
 
-  const handleFocusNode = () => {
-    setSelectedNode(null)
-    setTimeout(() => setSelectedNode(selectedNode), 50)
-  }
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedNode(null)
+    }
+    window.addEventListener("keydown", handler)
+    return () => window.removeEventListener("keydown", handler)
+  }, [])
 
   return (
     <div className="fixed inset-0 w-screen h-screen bg-bg-primary">
@@ -76,13 +70,22 @@ export default function GraphHubPage() {
           <GraphCanvas 
             onNodeClick={handleNodeClick}
             showEdges={showEdges}
-            showClusters={showClusters}
             filterType={filterType}
             autoRotate={true}
             autoRotateSpeed={autoRotateSpeed}
+            onReady={() => setReady(true)}
           />
         </ErrorBoundary>
       </div>
+
+      {!ready && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-bg-primary pointer-events-none">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-5 h-5 border border-white/20 border-t-white/60 rounded-full animate-spin" />
+            <span className="text-[10px] uppercase tracking-widest text-white/30">Loading graph</span>
+          </div>
+        </div>
+      )}
 
       {/* Top bar */}
       <div className="absolute top-5 left-8 z-10 flex items-center gap-4">
@@ -100,7 +103,7 @@ export default function GraphHubPage() {
       {/* Top right actions */}
       <div className="absolute top-5 right-8 z-10 flex items-center gap-3">
         {stats && (
-          <span className="text-[10px] text-text-muted tracking-wider hidden md:block animate-pulse">
+          <span className="text-[10px] text-text-muted tracking-wider hidden md:block">
             {stats.totalNodes} nodes · {stats.totalEdges} edges · {stats.paperCount} papers · {stats.conceptCount} concepts
           </span>
         )}
@@ -128,14 +131,6 @@ export default function GraphHubPage() {
           }`}
         >
           Edges
-        </button>
-        <button
-          onClick={() => setShowClusters(!showClusters)}
-          className={`text-[10px] uppercase tracking-wider px-2 py-1 border transition-all ${
-            showClusters ? "border-text-muted/30 text-text-primary" : "border-transparent text-text-muted"
-          }`}
-        >
-          Clusters
         </button>
         <span className="w-px h-4 bg-border mx-1" />
         <div className="flex items-center gap-1.5">
@@ -188,9 +183,9 @@ export default function GraphHubPage() {
               <div className="min-w-0 flex-1 mr-4">
                 <h2 className="font-serif text-lg text-text-primary truncate">{selectedNode.label}</h2>
                 <span className={`text-[10px] uppercase tracking-widest ${
-                  selectedNode.type === "paper" ? "text-accent-warm" :
-                  selectedNode.type === "concept" ? "text-accent-sage" :
-                  "text-accent-dusty"
+                  selectedNode.type === "paper" ? "text-[#C4956A]" :
+                  selectedNode.type === "concept" ? "text-[#8A9A7B]" :
+                  "text-[#7B9FA6]"
                 }`}>
                   {selectedNode.type}
                 </span>
@@ -200,27 +195,22 @@ export default function GraphHubPage() {
               </button>
             </div>
 
-            {/* Stats row */}
             <div className="flex items-center gap-4 mb-5 text-[10px] text-text-muted uppercase tracking-widest">
               <span>{selectedNode.neighborCount} connections</span>
               <span>emphasis {Math.round(selectedNode.emphasis * 100)}%</span>
             </div>
 
-            {/* Connections section */}
             <div className="mb-6">
               <h3 className="text-[10px] uppercase tracking-widest text-text-muted mb-2">Connected Nodes</h3>
-              {connectedNodes.length === 0 && (
-                <div className="border border-border bg-card p-4">
-                  <p className="text-xs text-text-secondary">
-                    {selectedNode.type === "paper"
-                      ? "This paper connects to concepts and fields in the knowledge graph."
-                      : `This ${selectedNode.type} node connects to related papers and research fields.`}
-                  </p>
-                </div>
-              )}
+              <div className="border border-border bg-card p-4">
+                <p className="text-xs text-text-secondary">
+                  {selectedNode.type === "paper"
+                    ? "This paper connects to concepts and fields in the knowledge graph."
+                    : `This ${selectedNode.type} node connects to related papers and research fields.`}
+                </p>
+              </div>
             </div>
 
-            {/* Actions */}
             <div className="space-y-2 mt-auto">
               <button
                 onClick={() => {
@@ -234,13 +224,6 @@ export default function GraphHubPage() {
               >
                 <span>{selectedNode.type === "paper" ? "View Paper Details" : "Search Related Papers"}</span>
                 <ArrowUpRightIcon className="text-text-muted group-hover:text-text-secondary" />
-              </button>
-              <button
-                onClick={handleFocusNode}
-                className="w-full flex items-center justify-between px-4 py-3 border border-border text-sm text-text-secondary hover:text-text-primary hover:border-text-muted/30 transition-all group"
-              >
-                <span>Focus on this Node</span>
-                <FocusIcon className="text-text-muted group-hover:text-text-secondary" />
               </button>
             </div>
           </div>

@@ -112,46 +112,16 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
 
-function ClusterHull({ nodePositions, color }: { nodePositions: THREE.Vector3[]; color: string }) {
-  if (nodePositions.length < 3) return null
-
-  const geometry = useMemo(() => {
-    try {
-      const geo = new THREE.BufferGeometry()
-      const vertices = new Float32Array(nodePositions.flatMap(p => [p.x, p.y, p.z]))
-      geo.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
-      return geo
-    } catch {
-      return null
-    }
-  }, [nodePositions])
-
-  if (!geometry) return null
-
-  return (
-    <mesh geometry={geometry}>
-      <meshBasicMaterial
-        color={color}
-        transparent
-        opacity={0.04}
-        wireframe={false}
-        side={THREE.DoubleSide}
-        depthWrite={false}
-      />
-    </mesh>
-  )
-}
-
 export default function GraphNodes({
   onNodeClick,
   showEdges = true,
-  showClusters = true,
   filterType = "all",
+  onReady,
 }: {
   onNodeClick?: (node: GraphNode) => void
   showEdges?: boolean
-  showClusters?: boolean
   filterType?: string
+  onReady?: () => void
 }) {
   const [nodes, setNodes] = useState<GraphNode[]>([])
   const [edges, setEdges] = useState<GraphEdge[]>([])
@@ -186,7 +156,8 @@ export default function GraphNodes({
       setNodes(rawNodes)
       setEdges(rawEdges)
       setClusters(rawClusters)
-    }).catch(() => { console.warn("Failed to fetch graph data") })
+      onReady?.()
+    }).catch(() => { console.warn("Failed to fetch graph data"); onReady?.() })
   }, [])
 
   const degreeMap = useMemo(() => {
@@ -334,18 +305,6 @@ export default function GraphNodes({
     return geo
   }, [edgeBuffer])
 
-  const hullData = useMemo(() => {
-    return clusters
-      .map((c) => {
-        const positions = c.nodeIds
-          .map((id) => nodeMap.get(id))
-          .filter((n): n is GraphNode => n !== undefined)
-          .map((n) => new THREE.Vector3(n.x, n.y, n.z))
-        return { positions, color: c.color }
-      })
-      .filter((h) => h.positions.length >= 3)
-  }, [clusters, nodeMap])
-
   const handlePointsClick = useCallback((e: any) => {
     e.stopPropagation()
     if (e.index === undefined) return
@@ -408,10 +367,6 @@ export default function GraphNodes({
 
   return (
     <>
-      {showClusters && hullData.map((h, i) => (
-        <ClusterHull key={i} nodePositions={h.positions} color={h.color} />
-      ))}
-
       <points
         geometry={nodeGeometry}
         onClick={handlePointsClick}

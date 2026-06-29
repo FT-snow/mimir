@@ -15,35 +15,29 @@ interface GraphNode {
 export default function GraphScene({ 
   onNodeClick, 
   showEdges = true, 
-  showClusters = true,
   filterType = "all",
   autoRotate = true,
   autoRotateSpeed = 0.6,
+  onReady,
 }: { 
   onNodeClick?: (node: GraphNode) => void
   showEdges?: boolean
-  showClusters?: boolean
   filterType?: string
   autoRotate?: boolean
   autoRotateSpeed?: number
+  onReady?: () => void
 }) {
   const controlsRef = useRef<any>(null)
-  const [mouseDown, setMouseDown] = useState(false)
 
   useEffect(() => {
-    const onDown = () => setMouseDown(true)
-    const onUp = () => {
-      setMouseDown(false)
-      if (controlsRef.current) {
-        controlsRef.current.autoRotate = true
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === " " && controlsRef.current) {
+        e.preventDefault()
+        controlsRef.current.autoRotate = !controlsRef.current.autoRotate
       }
     }
-    window.addEventListener("mousedown", onDown)
-    window.addEventListener("mouseup", onUp)
-    return () => {
-      window.removeEventListener("mousedown", onDown)
-      window.removeEventListener("mouseup", onUp)
-    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
   const handleStart = () => {
@@ -82,10 +76,6 @@ export default function GraphScene({
           onEnd={handleEnd}
         />
 
-        <ambientLight intensity={0.4} />
-        <directionalLight position={[5, 5, 5]} intensity={0.3} />
-        <directionalLight position={[-5, -5, -5]} intensity={0.15} />
-
         <Suspense fallback={null}>
           <Sparkles
             count={300}
@@ -101,8 +91,8 @@ export default function GraphScene({
           <GraphNodes 
             onNodeClick={onNodeClick} 
             showEdges={showEdges}
-            showClusters={showClusters}
             filterType={filterType}
+            onReady={onReady}
           />
         </Suspense>
 
@@ -119,6 +109,12 @@ export default function GraphScene({
           />
         </EffectComposer>
       </Canvas>
+
+      <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 text-[9px] text-white/20 uppercase tracking-widest pointer-events-none">
+        <span>Click node to explore</span>
+        <span className="w-px h-2.5 bg-white/10" />
+        <span>Space to toggle rotate</span>
+      </div>
     </div>
   )
 }
