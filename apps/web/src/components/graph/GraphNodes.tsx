@@ -36,9 +36,9 @@ type ClusterInfo = {
 }
 
 const COLORS: Record<string, THREE.Color> = {
-  paper: new THREE.Color("#C4956A"),
-  concept: new THREE.Color("#8A9A7B"),
-  field: new THREE.Color("#7B9FA6"),
+  paper: new THREE.Color("#D4A574"),
+  concept: new THREE.Color("#9DB08C"),
+  field: new THREE.Color("#8CB0C4"),
 }
 
 const NODE_VERTEX_SHADER = `
@@ -54,14 +54,16 @@ const NODE_VERTEX_SHADER = `
   void main() {
     vec3 pos = position * uProgress;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    float pulse = 1.0 + sin(uTime * 2.0 + position.x * 4.0) * 0.06 * max(0.0, aHighlight - 1.0);
-    float sizeBoost = 1.0 + max(0.0, aHighlight - 2.0) * 0.8;
-    gl_PointSize = aSize * pulse * sizeBoost * (300.0 / -mvPosition.z);
-    gl_PointSize = clamp(gl_PointSize, 2.0, 120.0);
+    float ambientPulse = 1.0 + sin(uTime * 0.8 + position.x * 2.0 + position.y * 3.0) * 0.04;
+    float hlPulse = 1.0 + sin(uTime * 2.5 + position.x * 4.0) * 0.08 * max(0.0, aHighlight - 1.0);
+    float sizeBoost = max(0.0, aHighlight - 2.0);
+    float boost = 1.0 + sizeBoost * 1.2 + sizeBoost * sizeBoost * 0.5;
+    gl_PointSize = aSize * ambientPulse * hlPulse * boost * (350.0 / -mvPosition.z);
+    gl_PointSize = clamp(gl_PointSize, 2.0, 180.0);
     gl_Position = projectionMatrix * mvPosition;
     vColor = aColor;
     vHighlight = aHighlight;
-    vAlpha = 0.4 + aHighlight * 0.2;
+    vAlpha = 0.3 + aHighlight * 0.25;
   }
 `
 
@@ -73,38 +75,47 @@ const NODE_FRAGMENT_SHADER = `
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
     if (d > 0.5) discard;
-    float glow = exp(-d * d * 16.0);
-    float core = exp(-d * d * 80.0);
-    float brightness = 0.12 + vHighlight * 0.3;
+    float glow = exp(-d * d * 8.0);
+    float mid = exp(-d * d * 30.0);
+    float core = exp(-d * d * 100.0);
+    float brightness = 0.08 + vHighlight * 0.28;
+    float glowContrib = glow * (0.3 + vHighlight * 0.15);
     float whiteCore = 0.0;
     if (vHighlight > 2.5) {
-      whiteCore = core * 0.6;
+      whiteCore = core * 0.8 + mid * 0.3;
     }
-    vec3 col = vColor * (brightness + glow * 0.25) + vec3(1.0) * whiteCore;
-    float alpha = glow * vAlpha;
+    vec3 col = vColor * (brightness + glowContrib) + vColor * mid * 0.2 + vec3(1.0) * whiteCore;
+    float alpha = glow * vAlpha * (0.6 + vHighlight * 0.15);
     gl_FragColor = vec4(col, alpha);
   }
 `
 
 const EDGE_VERTEX_SHADER = `
+  uniform float uTime;
   uniform float uProgress;
   attribute float aHighlight;
   varying float vHighlight;
+  varying float vDepth;
 
   void main() {
     vec3 pos = position * uProgress;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
     vHighlight = aHighlight;
+    vDepth = -mvPosition.z;
   }
 `
 
 const EDGE_FRAGMENT_SHADER = `
   uniform vec3 uColor;
   varying float vHighlight;
+  varying float vDepth;
 
   void main() {
-    float alpha = 0.04 + vHighlight * 0.76;
-    gl_FragColor = vec4(uColor, alpha);
+    float depthFade = clamp(vDepth / 20.0, 0.3, 1.0);
+    float alpha = (0.06 + vHighlight * 0.84) * depthFade;
+    vec3 col = uColor * (0.8 + vHighlight * 0.4) + uColor * vHighlight * 0.3;
+    gl_FragColor = vec4(col, alpha);
   }
 `
 
@@ -135,7 +146,8 @@ export default function GraphNodes({
     uProgress: { value: 0 },
   })
   const edgeUniforms = useRef({
-    uColor: { value: new THREE.Color("#C4956A") },
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color("#D4A574") },
     uProgress: { value: 0 },
   })
   const progress = useRef(0)
@@ -252,7 +264,7 @@ export default function GraphNodes({
       colors[i * 3 + 2] = c.b
 
       const deg = degreeMap.get(n.id) || 0
-      sizes[i] = 12 + (n.emphasis || 0) * 12 + Math.min(deg, 10) * 2
+      sizes[i] = 20 + (n.emphasis || 0) * 20 + Math.min(deg, 15) * 3
     }
 
     const highlights = new Float32Array(count).fill(0.5)
@@ -354,12 +366,14 @@ export default function GraphNodes({
   }, [highlightedId, visibleEdges, nodeMap, edgeGeometry])
 
   useFrame((state) => {
-    nodeUniforms.current.uTime.value = state.clock.elapsedTime
+    const t = state.clock.elapsedTime
+    nodeUniforms.current.uTime.value = t
+    edgeUniforms.current.uTime.value = t
     if (progress.current < 1) {
-      progress.current = Math.min(progress.current + 0.015, 1)
-      const t = easeOutCubic(progress.current)
-      nodeUniforms.current.uProgress.value = t
-      edgeUniforms.current.uProgress.value = t
+      progress.current = Math.min(progress.current + 0.02, 1)
+      const p = easeOutCubic(progress.current)
+      nodeUniforms.current.uProgress.value = p
+      edgeUniforms.current.uProgress.value = p
     }
   })
 

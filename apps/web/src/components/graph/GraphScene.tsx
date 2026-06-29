@@ -48,7 +48,7 @@ export default function GraphScene({
   }
 
   return (
-    <div className="w-full h-full relative" style={{ background: "radial-gradient(ellipse at center, #0F0E0D 0%, #0A0A0F 60%, #050508 100%)" }}>
+    <div className="w-full h-full relative" style={{ background: "radial-gradient(ellipse at 50% 40%, #14120E 0%, #0A0A0F 50%, #040408 100%)" }}>
       <Canvas
         gl={{
           alpha: false,
@@ -78,11 +78,11 @@ export default function GraphScene({
 
         <Suspense fallback={null}>
           <Sparkles
-            count={300}
-            scale={[50, 50, 50]}
-            size={0.3}
-            speed={0.15}
-            opacity={0.12}
+            count={500}
+            scale={[60, 60, 60]}
+            size={0.4}
+            speed={0.2}
+            opacity={0.2}
             color="#C4956A"
           />
         </Suspense>
@@ -98,9 +98,9 @@ export default function GraphScene({
 
         <EffectComposer>
           <Bloom
-            luminanceThreshold={0.2}
-            luminanceSmoothing={0.08}
-            intensity={0.5}
+            luminanceThreshold={0.08}
+            luminanceSmoothing={0.06}
+            intensity={0.9}
             mipmapBlur
           />
           <Vignette
