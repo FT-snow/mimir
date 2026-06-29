@@ -35,128 +35,81 @@ type ClusterInfo = {
   nodeIds: string[]
 }
 
-const COLORS: Record<string, string> = {
-  paper: "#C4956A",
-  concept: "#8A9A7B",
-  field: "#7B9FA6",
+const COLORS: Record<string, THREE.Color> = {
+  paper: new THREE.Color("#C4956A"),
+  concept: new THREE.Color("#8A9A7B"),
+  field: new THREE.Color("#7B9FA6"),
 }
 
-const TARGET_POSITIONS = new Map<string, [number, number, number]>()
+const NODE_VERTEX_SHADER = `
+  uniform float uTime;
+  uniform float uProgress;
+  attribute float aSize;
+  attribute float aHighlight;
+  attribute vec3 aColor;
+  varying vec3 vColor;
+  varying float vHighlight;
+  varying float vAlpha;
 
-const EDGE_COLOR = new THREE.Color("#C4956A")
+  void main() {
+    vec3 pos = position * uProgress;
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    float pulse = 1.0 + sin(uTime * 2.0 + position.x * 4.0) * 0.06 * max(0.0, aHighlight - 1.0);
+    float sizeBoost = 1.0 + max(0.0, aHighlight - 2.0) * 0.8;
+    gl_PointSize = aSize * pulse * sizeBoost * (300.0 / -mvPosition.z);
+    gl_PointSize = clamp(gl_PointSize, 2.0, 120.0);
+    gl_Position = projectionMatrix * mvPosition;
+    vColor = aColor;
+    vHighlight = aHighlight;
+    vAlpha = 0.4 + aHighlight * 0.2;
+  }
+`
 
-const tempMid = new THREE.Vector3()
+const NODE_FRAGMENT_SHADER = `
+  varying vec3 vColor;
+  varying float vHighlight;
+  varying float vAlpha;
+
+  void main() {
+    float d = length(gl_PointCoord - vec2(0.5));
+    if (d > 0.5) discard;
+    float glow = exp(-d * d * 16.0);
+    float core = exp(-d * d * 80.0);
+    float brightness = 0.12 + vHighlight * 0.3;
+    float whiteCore = 0.0;
+    if (vHighlight > 2.5) {
+      whiteCore = core * 0.6;
+    }
+    vec3 col = vColor * (brightness + glow * 0.25) + vec3(1.0) * whiteCore;
+    float alpha = glow * vAlpha;
+    gl_FragColor = vec4(col, alpha);
+  }
+`
+
+const EDGE_VERTEX_SHADER = `
+  uniform float uProgress;
+  attribute float aHighlight;
+  varying float vHighlight;
+
+  void main() {
+    vec3 pos = position * uProgress;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    vHighlight = aHighlight;
+  }
+`
+
+const EDGE_FRAGMENT_SHADER = `
+  uniform vec3 uColor;
+  varying float vHighlight;
+
+  void main() {
+    float alpha = 0.04 + vHighlight * 0.76;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`
 
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3)
-}
-
-function EdgeTube({ source, target, weight, highlighted }: {
-  source: THREE.Vector3; target: THREE.Vector3; weight: number; highlighted: boolean
-}) {
-  const ref = useRef<THREE.Mesh>(null)
-  const geo = useMemo(() => {
-    tempMid.addVectors(source, target).multiplyScalar(0.5)
-    tempMid.y += 0.3
-    const curve = new THREE.CatmullRomCurve3([source, tempMid.clone(), target])
-    const radius = 0.015 + weight * 0.025
-    return new THREE.TubeGeometry(curve, 6, radius, 4, false)
-  }, [source, target, weight])
-
-  const baseOpacity = 0.08 + weight * 0.12
-
-  useFrame((state) => {
-    if (!ref.current) return
-    if (!highlighted) return
-    const mat = ref.current.material as THREE.MeshBasicMaterial
-    const pulse = 0.5 + Math.sin(state.clock.elapsedTime * 3) * 0.2
-    mat.opacity = pulse
-  })
-
-  return (
-    <mesh ref={ref} geometry={geo}>
-      <meshBasicMaterial
-        color={EDGE_COLOR}
-        transparent
-        opacity={0.08 + weight * 0.12}
-        depthWrite={false}
-      />
-    </mesh>
-  )
-}
-
-function NodeSphere({ node, degree, highlighted, connected, onClick, targetPos }: {
-  node: GraphNode; degree: number; highlighted: boolean; connected: boolean; onClick: () => void
-  targetPos: [number, number, number]
-}) {
-  const ref = useRef<THREE.Mesh>(null)
-  const groupRef = useRef<THREE.Group>(null)
-  const progress = useRef(0)
-  const isHub = degree >= 4
-  const baseRadius = 0.2 + (node.emphasis || 0) * 0.4
-  const color = node.color || COLORS[node.type] || "#7A7A8A"
-  const emissiveColor = useMemo(() => new THREE.Color(color), [color])
-
-  useFrame((state) => {
-    if (!groupRef.current || !ref.current) return
-
-    if (progress.current < 1) {
-      progress.current = Math.min(progress.current + 0.04, 1)
-      const t = easeOutCubic(progress.current)
-      groupRef.current.position.set(
-        targetPos[0] * t,
-        targetPos[1] * t,
-        targetPos[2] * t,
-      )
-      return
-    }
-
-    if (highlighted || connected) {
-      const s = 1 + Math.sin(state.clock.elapsedTime * 2.5) * 0.15
-      ref.current.scale.setScalar(s)
-    } else if (ref.current.scale.x !== 1) {
-      ref.current.scale.setScalar(1)
-    }
-  })
-
-  return (
-    <group ref={groupRef} position={[0, 0, 0]}>
-      <mesh
-        ref={ref}
-        onClick={(e) => { e.stopPropagation(); onClick() }}
-        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer" }}
-        onPointerOut={() => { document.body.style.cursor = "default" }}
-      >
-        <sphereGeometry args={[baseRadius, 24, 24]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={emissiveColor}
-          emissiveIntensity={highlighted ? 0.8 : (connected ? 0.4 : 0.12)}
-          roughness={0.3}
-          metalness={0.1}
-        />
-      </mesh>
-      {(highlighted || connected) && (
-        <>
-          <Html center distanceFactor={4} style={{ pointerEvents: "none" }}>
-            <div className="px-2 py-1 bg-black/90 border border-border text-[10px] text-text-primary whitespace-nowrap">
-              {node.label}
-              {isHub ? <span className="text-text-muted ml-1">({degree})</span> : ""}
-            </div>
-          </Html>
-          <mesh>
-            <sphereGeometry args={[baseRadius * 1.6, 16, 16]} />
-            <meshBasicMaterial
-              color={color}
-              transparent
-              opacity={0.08}
-              depthWrite={false}
-            />
-          </mesh>
-        </>
-      )}
-    </group>
-  )
 }
 
 function ClusterHull({ nodePositions, color }: { nodePositions: THREE.Vector3[]; color: string }) {
@@ -189,7 +142,12 @@ function ClusterHull({ nodePositions, color }: { nodePositions: THREE.Vector3[];
   )
 }
 
-export default function GraphNodes({ onNodeClick, showEdges = true, showClusters = true, filterType = "all" }: {
+export default function GraphNodes({
+  onNodeClick,
+  showEdges = true,
+  showClusters = true,
+  filterType = "all",
+}: {
   onNodeClick?: (node: GraphNode) => void
   showEdges?: boolean
   showClusters?: boolean
@@ -200,6 +158,17 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
   const [clusters, setClusters] = useState<ClusterInfo[]>([])
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
   const [connectedIds, setConnectedIds] = useState<Set<string>>(new Set())
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+
+  const nodeUniforms = useRef({
+    uTime: { value: 0 },
+    uProgress: { value: 0 },
+  })
+  const edgeUniforms = useRef({
+    uColor: { value: new THREE.Color("#C4956A") },
+    uProgress: { value: 0 },
+  })
+  const progress = useRef(0)
 
   useEffect(() => {
     apiClient.get("/api/graph/nodes").then((data) => {
@@ -217,7 +186,7 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
       setNodes(rawNodes)
       setEdges(rawEdges)
       setClusters(rawClusters)
-    }).catch(() => { console.warn("Failed to fetch graph data"); })
+    }).catch(() => { console.warn("Failed to fetch graph data") })
   }, [])
 
   const degreeMap = useMemo(() => {
@@ -253,7 +222,9 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
       x: n.x || (Math.random() - 0.5) * 12,
       y: n.y || (Math.random() - 0.5) * 12,
       z: n.z || (Math.random() - 0.5) * 12,
-      fx: undefined, fy: undefined, fz: undefined
+      fx: undefined as number | undefined,
+      fy: undefined as number | undefined,
+      fz: undefined as number | undefined,
     })) as any[]
     const simEdges = edges.map(e => ({ source: e.source, target: e.target }))
 
@@ -268,43 +239,100 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
     simulation.stop()
     for (let i = 0; i < 80; i++) simulation.tick()
 
-    const result = simNodes.map((n: any, i: number) => ({
+    return simNodes.map((n: any, i: number) => ({
       ...nodes[i],
       x: n.x || 0,
       y: n.y || 0,
       z: n.z || 0,
     }))
-
-    for (const n of result) {
-      TARGET_POSITIONS.set(n.id, [n.x, n.y, n.z])
-    }
-
-    return result
   }, [nodes, edges])
 
-  const nodeMap = useMemo(() => new Map(positionedNodes.map((n) => [n.id, n])), [positionedNodes])
+  const visibleNodes = useMemo(() => {
+    if (filterType === "all") return positionedNodes
+    return positionedNodes.filter(n => n.type === filterType)
+  }, [positionedNodes, filterType])
 
-  const edgeData = useMemo(() => {
-    return edges
-      .filter((e) => {
-        if (filterType === "all") return true
-        const s = nodeMap.get(e.source)
-        const t = nodeMap.get(e.target)
-        return s?.type === filterType || t?.type === filterType
-      })
-      .map((e) => {
-        const s = nodeMap.get(e.source)
-        const t = nodeMap.get(e.target)
-        if (!s || !t) return null
-        return {
-          source: new THREE.Vector3(s.x, s.y, s.z),
-          target: new THREE.Vector3(t.x, t.y, t.z),
-          weight: e.weight,
-          highlighted: highlightedId !== null && (e.source === highlightedId || e.target === highlightedId),
-        }
-      })
-      .filter(Boolean) as { source: THREE.Vector3; target: THREE.Vector3; weight: number; highlighted: boolean }[]
-  }, [edges, nodeMap, highlightedId, filterType])
+  const nodeMap = useMemo(() => new Map(visibleNodes.map((n) => [n.id, n])), [visibleNodes])
+
+  const visibleEdges = useMemo(() => {
+    if (filterType === "all") return edges
+    return edges.filter(e => {
+      const s = nodeMap.get(e.source)
+      const t = nodeMap.get(e.target)
+      return s !== undefined || t !== undefined
+    })
+  }, [edges, nodeMap, filterType])
+
+  const nodeBuffer = useMemo(() => {
+    const count = visibleNodes.length
+    const positions = new Float32Array(count * 3)
+    const colors = new Float32Array(count * 3)
+    const sizes = new Float32Array(count)
+
+    for (let i = 0; i < count; i++) {
+      const n = visibleNodes[i]
+      positions[i * 3] = n.x
+      positions[i * 3 + 1] = n.y
+      positions[i * 3 + 2] = n.z
+
+      const c = COLORS[n.type] || COLORS.field
+      colors[i * 3] = c.r
+      colors[i * 3 + 1] = c.g
+      colors[i * 3 + 2] = c.b
+
+      const deg = degreeMap.get(n.id) || 0
+      sizes[i] = 12 + (n.emphasis || 0) * 12 + Math.min(deg, 10) * 2
+    }
+
+    const highlights = new Float32Array(count).fill(0.5)
+
+    return { positions, colors, sizes, highlights, count }
+  }, [visibleNodes, degreeMap])
+
+  const edgeBuffer = useMemo(() => {
+    const validEdges = visibleEdges.filter(e => {
+      const s = nodeMap.get(e.source)
+      const t = nodeMap.get(e.target)
+      return s !== undefined && t !== undefined
+    })
+
+    const count = validEdges.length
+    const positions = new Float32Array(count * 6)
+    const highlights = new Float32Array(count * 2)
+
+    for (let i = 0; i < count; i++) {
+      const e = validEdges[i]
+      const s = nodeMap.get(e.source)!
+      const t = nodeMap.get(e.target)!
+      positions[i * 6] = s.x
+      positions[i * 6 + 1] = s.y
+      positions[i * 6 + 2] = s.z
+      positions[i * 6 + 3] = t.x
+      positions[i * 6 + 4] = t.y
+      positions[i * 6 + 5] = t.z
+      highlights[i * 2] = 0
+      highlights[i * 2 + 1] = 0
+    }
+
+    return { positions, highlights, count }
+  }, [visibleEdges, nodeMap])
+
+  const nodeGeometry = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute("position", new THREE.BufferAttribute(nodeBuffer.positions, 3))
+    geo.setAttribute("aColor", new THREE.BufferAttribute(nodeBuffer.colors, 3))
+    geo.setAttribute("aSize", new THREE.BufferAttribute(nodeBuffer.sizes, 1))
+    geo.setAttribute("aHighlight", new THREE.BufferAttribute(new Float32Array(nodeBuffer.count).fill(0.5), 1))
+    return geo
+  }, [nodeBuffer])
+
+  const edgeGeometry = useMemo(() => {
+    if (edgeBuffer.count === 0) return null
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute("position", new THREE.BufferAttribute(edgeBuffer.positions, 3))
+    geo.setAttribute("aHighlight", new THREE.BufferAttribute(new Float32Array(edgeBuffer.count * 2).fill(0), 1))
+    return geo
+  }, [edgeBuffer])
 
   const hullData = useMemo(() => {
     return clusters
@@ -318,28 +346,113 @@ export default function GraphNodes({ onNodeClick, showEdges = true, showClusters
       .filter((h) => h.positions.length >= 3)
   }, [clusters, nodeMap])
 
+  const handlePointsClick = useCallback((e: any) => {
+    e.stopPropagation()
+    if (e.index === undefined) return
+    const node = visibleNodes[e.index]
+    if (!node) return
+    handleNodeClick(node)
+  }, [visibleNodes, handleNodeClick])
+
+  const handlePointerOver = useCallback((e: any) => {
+    e.stopPropagation()
+    if (e.index !== undefined) setHoveredIndex(e.index)
+  }, [])
+
+  const handlePointerOut = useCallback(() => {
+    setHoveredIndex(null)
+  }, [])
+
+  useEffect(() => {
+    if (!nodeGeometry) return
+    const attr = nodeGeometry.getAttribute("aHighlight") as THREE.BufferAttribute
+    const arr = attr.array as Float32Array
+    for (let i = 0; i < visibleNodes.length; i++) {
+      const id = visibleNodes[i].id
+      if (id === highlightedId) arr[i] = 3
+      else if (connectedIds.has(id)) arr[i] = 2
+      else arr[i] = highlightedId ? 0 : 0.5
+    }
+    attr.needsUpdate = true
+  }, [highlightedId, connectedIds, visibleNodes, nodeGeometry])
+
+  useEffect(() => {
+    if (!edgeGeometry) return
+    const attr = edgeGeometry.getAttribute("aHighlight") as THREE.BufferAttribute
+    const arr = attr.array as Float32Array
+    const validEdges = visibleEdges.filter(e => {
+      const s = nodeMap.get(e.source)
+      const t = nodeMap.get(e.target)
+      return s !== undefined && t !== undefined
+    })
+    for (let i = 0; i < validEdges.length; i++) {
+      const e = validEdges[i]
+      const val = highlightedId !== null && (e.source === highlightedId || e.target === highlightedId) ? 1 : 0
+      arr[i * 2] = val
+      arr[i * 2 + 1] = val
+    }
+    attr.needsUpdate = true
+  }, [highlightedId, visibleEdges, nodeMap, edgeGeometry])
+
+  useFrame((state) => {
+    nodeUniforms.current.uTime.value = state.clock.elapsedTime
+    if (progress.current < 1) {
+      progress.current = Math.min(progress.current + 0.015, 1)
+      const t = easeOutCubic(progress.current)
+      nodeUniforms.current.uProgress.value = t
+      edgeUniforms.current.uProgress.value = t
+    }
+  })
+
+  if (visibleNodes.length === 0) return null
+
   return (
     <>
       {showClusters && hullData.map((h, i) => (
         <ClusterHull key={i} nodePositions={h.positions} color={h.color} />
       ))}
-      {showEdges && edgeData.map((ed, i) => (
-        <EdgeTube key={i} source={ed.source} target={ed.target} weight={ed.weight} highlighted={ed.highlighted} />
-      ))}
-      {positionedNodes.filter(n => filterType === "all" || n.type === filterType).map((node) => {
-        const pos = TARGET_POSITIONS.get(node.id)
-        return (
-          <NodeSphere
-            key={node.id}
-            node={node}
-            degree={degreeMap.get(node.id) || 0}
-            highlighted={highlightedId === node.id}
-            connected={connectedIds.has(node.id)}
-            onClick={() => handleNodeClick(node)}
-            targetPos={pos || [node.x, node.y, node.z]}
+
+      <points
+        geometry={nodeGeometry}
+        onClick={handlePointsClick}
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
+        frustumCulled={false}
+      >
+        <shaderMaterial
+          uniforms={nodeUniforms.current}
+          vertexShader={NODE_VERTEX_SHADER}
+          fragmentShader={NODE_FRAGMENT_SHADER}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+
+      {showEdges && edgeGeometry && (
+        <lineSegments geometry={edgeGeometry} frustumCulled={false}>
+          <shaderMaterial
+            uniforms={edgeUniforms.current}
+            vertexShader={EDGE_VERTEX_SHADER}
+            fragmentShader={EDGE_FRAGMENT_SHADER}
+            transparent
+            depthWrite={false}
           />
+        </lineSegments>
+      )}
+
+      {hoveredIndex !== null && hoveredIndex < visibleNodes.length && (() => {
+        const n = visibleNodes[hoveredIndex]
+        const deg = degreeMap.get(n.id) || 0
+        return (
+          <Html position={[n.x, n.y, n.z]} center distanceFactor={5} style={{ pointerEvents: "none" }}>
+            <div className="px-2.5 py-1.5 bg-black/80 backdrop-blur-sm border border-white/10 text-[11px] text-white/90 whitespace-nowrap rounded">
+              <span>{n.label}</span>
+              {deg > 0 && <span className="text-white/40 ml-1.5">{deg}</span>}
+            </div>
+          </Html>
         )
-      })}
+      })()}
     </>
   )
 }

@@ -85,9 +85,10 @@ export async function GET(request: NextRequest) {
       const source = raw.source || raw.sourceId || ''
       const target = raw.target || raw.targetId || ''
       if (!source || !target) continue
+      if (!adjacency.has(source) || !adjacency.has(target)) continue
       edges.push({ source, target, label: raw.label || raw.relationship || '' })
-      if (adjacency.has(source)) adjacency.get(source)!.add(target)
-      if (adjacency.has(target)) adjacency.get(target)!.add(source)
+      adjacency.get(source)!.add(target)
+      adjacency.get(target)!.add(source)
     }
 
     const nodeMap = new Map(nodes.map((n) => [n.id, n]))
