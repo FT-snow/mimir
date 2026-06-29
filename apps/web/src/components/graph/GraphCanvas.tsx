@@ -15,15 +15,11 @@ export default function GraphCanvas({
   onNodeClick,
   showEdges = true,
   filterType = "all",
-  autoRotate = true,
-  autoRotateSpeed = 0.6,
   onReady,
 }: { 
   onNodeClick?: (node: GraphNode) => void
   showEdges?: boolean
   filterType?: string
-  autoRotate?: boolean
-  autoRotateSpeed?: number
   onReady?: () => void
 }) {
   return (
@@ -32,8 +28,6 @@ export default function GraphCanvas({
         onNodeClick={onNodeClick} 
         showEdges={showEdges}
         filterType={filterType}
-        autoRotate={autoRotate}
-        autoRotateSpeed={autoRotateSpeed}
         onReady={onReady}
       />
     </div>

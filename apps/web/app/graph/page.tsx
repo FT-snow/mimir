@@ -40,7 +40,6 @@ export default function GraphHubPage() {
   const [stats, setStats] = useState<GraphStats | null>(null)
   const [showEdges, setShowEdges] = useState(true)
   const [filterType, setFilterType] = useState<string>("all")
-  const [autoRotateSpeed, setAutoRotateSpeed] = useState(0.6)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -71,8 +70,6 @@ export default function GraphHubPage() {
             onNodeClick={handleNodeClick}
             showEdges={showEdges}
             filterType={filterType}
-            autoRotate={true}
-            autoRotateSpeed={autoRotateSpeed}
             onReady={() => setReady(true)}
           />
         </ErrorBoundary>
@@ -153,25 +150,7 @@ export default function GraphHubPage() {
             </button>
           ))}
         </div>
-        <span className="w-px h-4 bg-border mx-1" />
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-text-muted tracking-wider">Speed</span>
-          <div className="flex gap-0.5">
-            {[0.3, 0.6, 1.0, 1.5].map((s) => (
-              <button
-                key={s}
-                onClick={() => setAutoRotateSpeed(s)}
-                className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 border transition-all ${
-                  autoRotateSpeed === s
-                    ? "border-text-muted/30 text-text-primary"
-                    : "border-transparent text-text-muted hover:border-border"
-                }`}
-              >
-                {s}x
-              </button>
-            ))}
-          </div>
-        </div>
+
       </div>
 
       {/* Detail sidebar */}
