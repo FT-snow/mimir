@@ -5,7 +5,6 @@ import * as THREE from "three"
 import { Html } from "@react-three/drei"
 import { useFrame } from "@react-three/fiber"
 import { apiClient } from "@/lib/api"
-import * as d3Force3d from "d3-force-3d"
 
 type GraphNode = {
   id: string
@@ -183,35 +182,31 @@ export default function GraphNodes({
   const positionedNodes = useMemo(() => {
     if (nodes.length === 0) return nodes
 
-    const simNodes = nodes.map(n => ({
-      ...n,
-      x: n.x || (Math.random() - 0.5) * 12,
-      y: n.y || (Math.random() - 0.5) * 12,
-      z: n.z || (Math.random() - 0.5) * 12,
-      fx: undefined as number | undefined,
-      fy: undefined as number | undefined,
-      fz: undefined as number | undefined,
-    })) as any[]
-    const simEdges = edges.map(e => ({ source: e.source, target: e.target }))
+    const typed = [...nodes]
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+    const scale = 0.35
+    const typeOrder = { field: 0, paper: 1, concept: 2 }
+    const sorted = typed
+      .map((n, i) => ({ n, i, deg: degreeMap.get(n.id) || 0 }))
+      .sort((a, b) => b.deg - a.deg || typeOrder[b.n.type as keyof typeof typeOrder] - typeOrder[a.n.type as keyof typeof typeOrder])
 
-    const simulation = d3Force3d.forceSimulation(simNodes)
-      .alphaDecay(0.02)
-      .velocityDecay(0.28)
-      .force("charge", d3Force3d.forceManyBody().strength(-250))
-      .force("link", d3Force3d.forceLink(simEdges).id((d: any) => d.id).distance(3).strength(0.4))
-      .force("center", d3Force3d.forceCenter(0, 0, 0))
-      .force("collision", d3Force3d.forceCollide().radius((d: any) => 1.2))
+    const result = [...typed]
+    for (let idx = 0; idx < sorted.length; idx++) {
+      const { n, i } = sorted[idx]
+      const r = scale * Math.sqrt(idx + 1)
+      const theta = (idx + 1) * goldenAngle
+      const yOffset = n.type === "field" ? 3 : n.type === "paper" ? 0 : -3
+      const spread = 1 + Math.sin(idx * 0.5) * 0.3
+      result[i] = {
+        ...n,
+        x: r * Math.cos(theta) * spread,
+        y: yOffset + Math.sin(theta * 2) * 0.4,
+        z: r * Math.sin(theta) * spread,
+      }
+    }
 
-    simulation.stop()
-    for (let i = 0; i < 80; i++) simulation.tick()
-
-    return simNodes.map((n: any, i: number) => ({
-      ...nodes[i],
-      x: n.x || 0,
-      y: n.y || 0,
-      z: n.z || 0,
-    }))
-  }, [nodes, edges])
+    return result
+  }, [nodes, degreeMap])
 
   const visibleNodes = useMemo(() => {
     if (filterType === "all") return positionedNodes

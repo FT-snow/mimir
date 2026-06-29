@@ -89,10 +89,10 @@ Opens at `http://localhost:3001`.
 The knowledge graph is rendered with Three.js via React Three Fiber:
 
 - **Batched rendering** — All nodes as a single `THREE.Points` with `BufferGeometry`, all edges as a single `THREE.LineSegments`. No per-node/edge React components.
-- **Custom GLSL shaders** — Soft circular glow (gaussian falloff), per-node highlight system (dim/normal/connected/selected), entrance animation.
-- **Color by type**: Papers = warm amber `#C4956A`, Concepts = sage `#8A9A7B`, Fields = dusty blue `#7B9FA6`.
-- **Interaction**: Click to highlight connected subgraph, hover tooltip via drei `<Html>`, OrbitControls with auto-rotate.
-- **Layout**: d3-force-3d (80 ticks, charge -250, link distance 3).
+- **Custom GLSL shaders** — Sharp dot rendering (tight gaussian), per-node highlight system (dim/normal/connected/selected), entrance animation.
+- **Color by type**: Papers = warm amber `#D4A574`, Concepts = sage `#9DB08C`, Fields = dusty blue `#8CB0C4`.
+- **Interaction**: Click to highlight connected subgraph, hover tooltip via drei `<Html>`, OrbitControls with damping.
+- **Layout**: Fibonacci sunflower spiral (golden angle distribution). Highest-degree nodes at center, spiraling outward by rank. Three vertical layers by type: fields (top), papers (middle), concepts (bottom).
 
 ## Deployment
 
