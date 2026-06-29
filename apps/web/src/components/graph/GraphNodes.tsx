@@ -35,9 +35,9 @@ type ClusterInfo = {
 }
 
 const COLORS: Record<string, THREE.Color> = {
-  paper: new THREE.Color("#D4A574"),
-  concept: new THREE.Color("#9DB08C"),
-  field: new THREE.Color("#8CB0C4"),
+  paper: new THREE.Color("#F0D0A8"),
+  concept: new THREE.Color("#B8E0A8"),
+  field: new THREE.Color("#A8D0E8"),
 }
 
 const NODE_VERTEX_SHADER = `
@@ -66,17 +66,17 @@ const NODE_FRAGMENT_SHADER = `
 
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
-    float core = exp(-d * d * 40.0);
-    float halo = exp(-d * d * 12.0);
-    float brightness = 0.5 + vHighlight * 0.5;
+    float core = exp(-d * d * 50.0);
+    float halo = exp(-d * d * 10.0);
+    float brightness = 1.0 + vHighlight * 0.8;
     vec3 col = vColor * brightness;
     if (vHighlight > 2.5) {
-      col += vec3(1.0) * core * 0.9;
+      col += vec3(1.0) * (core * 1.0 + halo * 0.3);
     }
-    float alpha = clamp(core * 0.7 + halo * 0.3, 0.0, 1.0);
-    alpha *= (0.5 + vHighlight * 0.5);
+    float alpha = clamp(core * 0.8 + halo * 0.4, 0.0, 1.0);
+    alpha *= (0.6 + vHighlight * 0.4);
     if (alpha < 0.01) discard;
-    gl_FragColor = vec4(col, alpha);
+    gl_FragColor = vec4(col * 1.3, alpha);
   }
 `
 
@@ -97,8 +97,8 @@ const EDGE_FRAGMENT_SHADER = `
   varying float vHighlight;
 
   void main() {
-    float alpha = 0.2 + vHighlight * 0.8;
-    vec3 col = uColor * (1.0 + vHighlight * 0.5);
+    float alpha = 0.4 + vHighlight * 0.6;
+    vec3 col = uColor * (1.5 + vHighlight * 0.5);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -130,7 +130,7 @@ export default function GraphNodes({
   })
   const edgeUniforms = useRef({
     uProgress: { value: 0 },
-    uColor: { value: new THREE.Color("#D4A574") },
+    uColor: { value: new THREE.Color("#F0D0A8") },
   })
   const progress = useRef(0)
 
@@ -182,26 +182,23 @@ export default function GraphNodes({
   const positionedNodes = useMemo(() => {
     if (nodes.length === 0) return nodes
 
-    const typed = [...nodes]
     const goldenAngle = Math.PI * (3 - Math.sqrt(5))
-    const scale = 0.35
-    const typeOrder = { field: 0, paper: 1, concept: 2 }
-    const sorted = typed
+    const scale = 0.5
+    const result = [...nodes]
+    const sorted = result
       .map((n, i) => ({ n, i, deg: degreeMap.get(n.id) || 0 }))
-      .sort((a, b) => b.deg - a.deg || typeOrder[b.n.type as keyof typeof typeOrder] - typeOrder[a.n.type as keyof typeof typeOrder])
+      .sort((a, b) => b.deg - a.deg)
 
-    const result = [...typed]
     for (let idx = 0; idx < sorted.length; idx++) {
       const { n, i } = sorted[idx]
       const r = scale * Math.sqrt(idx + 1)
       const theta = (idx + 1) * goldenAngle
-      const yOffset = n.type === "field" ? 3 : n.type === "paper" ? 0 : -3
-      const spread = 1 + Math.sin(idx * 0.5) * 0.3
+      const typeWave = n.type === "field" ? 1.2 : n.type === "concept" ? -1.2 : 0
       result[i] = {
         ...n,
-        x: r * Math.cos(theta) * spread,
-        y: yOffset + Math.sin(theta * 2) * 0.4,
-        z: r * Math.sin(theta) * spread,
+        x: r * Math.cos(theta),
+        y: typeWave + Math.sin(theta * 2 + idx * 0.1) * 0.3 * r * 0.1,
+        z: r * Math.sin(theta),
       }
     }
 

@@ -36,13 +36,13 @@ export default function GraphScene({
   }, [])
 
   return (
-    <div className="w-full h-full relative" style={{ background: "#07070A" }}>
+    <div className="w-full h-full relative" style={{ background: "#0C0C15" }}>
       <Canvas
         gl={{
           alpha: false,
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.5,
+          toneMappingExposure: 2.5,
         }}
         camera={{ position: [0, 2, 14], fov: 45 }}
         style={{ width: "100%", height: "100%" }}
@@ -83,9 +83,9 @@ export default function GraphScene({
 
         <EffectComposer>
           <Bloom
-            luminanceThreshold={0.4}
-            luminanceSmoothing={0.03}
-            intensity={0.3}
+            luminanceThreshold={0.25}
+            luminanceSmoothing={0.05}
+            intensity={0.5}
             mipmapBlur
           />
           <Vignette
