@@ -35,9 +35,9 @@ type ClusterInfo = {
 }
 
 const COLORS: Record<string, THREE.Color> = {
-  paper: new THREE.Color("#F0D0A8"),
-  concept: new THREE.Color("#B8E0A8"),
-  field: new THREE.Color("#A8D0E8"),
+  paper: new THREE.Color("#D4A574"),
+  concept: new THREE.Color("#9DB08C"),
+  field: new THREE.Color("#8CB0C4"),
 }
 
 const NODE_VERTEX_SHADER = `
@@ -66,17 +66,15 @@ const NODE_FRAGMENT_SHADER = `
 
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
-    float core = exp(-d * d * 50.0);
-    float halo = exp(-d * d * 10.0);
-    float brightness = 1.0 + vHighlight * 0.8;
+    float alpha = 1.0 - smoothstep(0.35, 0.5, d);
+    if (alpha < 0.01) discard;
+    float brightness = 1.2 + vHighlight * 1.0;
     vec3 col = vColor * brightness;
     if (vHighlight > 2.5) {
-      col += vec3(1.0) * (core * 1.0 + halo * 0.3);
+      col += vec3(1.0) * 0.8;
     }
-    float alpha = clamp(core * 0.8 + halo * 0.4, 0.0, 1.0);
-    alpha *= (0.6 + vHighlight * 0.4);
-    if (alpha < 0.01) discard;
-    gl_FragColor = vec4(col * 1.3, alpha);
+    alpha *= (0.5 + vHighlight * 0.5);
+    gl_FragColor = vec4(col, alpha);
   }
 `
 
@@ -97,8 +95,8 @@ const EDGE_FRAGMENT_SHADER = `
   varying float vHighlight;
 
   void main() {
-    float alpha = 0.4 + vHighlight * 0.6;
-    vec3 col = uColor * (1.5 + vHighlight * 0.5);
+    float alpha = 0.25 + vHighlight * 0.75;
+    vec3 col = uColor * (1.0 + vHighlight * 0.5);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -130,7 +128,7 @@ export default function GraphNodes({
   })
   const edgeUniforms = useRef({
     uProgress: { value: 0 },
-    uColor: { value: new THREE.Color("#F0D0A8") },
+    uColor: { value: new THREE.Color("#D4A574") },
   })
   const progress = useRef(0)
 
@@ -239,7 +237,7 @@ export default function GraphNodes({
       colors[i * 3 + 2] = c.b
 
       const deg = degreeMap.get(n.id) || 0
-      sizes[i] = 8 + (n.emphasis || 0) * 8 + Math.min(deg, 10) * 1.5
+      sizes[i] = 5 + (n.emphasis || 0) * 5 + Math.min(deg, 10)
     }
 
     const highlights = new Float32Array(count).fill(0.5)

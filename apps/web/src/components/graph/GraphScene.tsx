@@ -42,7 +42,7 @@ export default function GraphScene({
           alpha: false,
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 2.5,
+          toneMappingExposure: 1.8,
         }}
         camera={{ position: [0, 2, 14], fov: 45 }}
         style={{ width: "100%", height: "100%" }}
@@ -63,11 +63,11 @@ export default function GraphScene({
 
         <Suspense fallback={null}>
           <Sparkles
-            count={200}
-            scale={[40, 40, 40]}
-            size={0.15}
-            speed={0.1}
-            opacity={0.3}
+            count={80}
+            scale={[30, 30, 30]}
+            size={0.1}
+            speed={0.05}
+            opacity={0.15}
             color="#FFFFFF"
           />
         </Suspense>
@@ -83,9 +83,9 @@ export default function GraphScene({
 
         <EffectComposer>
           <Bloom
-            luminanceThreshold={0.25}
-            luminanceSmoothing={0.05}
-            intensity={0.5}
+            luminanceThreshold={0.35}
+            luminanceSmoothing={0.04}
+            intensity={0.25}
             mipmapBlur
           />
           <Vignette
