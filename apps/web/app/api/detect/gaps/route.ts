@@ -68,7 +68,16 @@ Return 5 unexplored research directions as a JSON array of short phrase strings.
       gaps = JSON.parse(llmResponse)
     } catch {
       const jsonMatch = llmResponse.match(/\[[\s\S]*?\]/)
-      gaps = jsonMatch ? JSON.parse(jsonMatch[0]) : []
+      if (jsonMatch) {
+        try {
+          gaps = JSON.parse(jsonMatch[0])
+        } catch {
+          console.warn('Gaps: failed to parse JSON from LLM response', llmResponse.slice(0, 200))
+          gaps = []
+        }
+      } else {
+        gaps = []
+      }
     }
 
     return NextResponse.json(Array.isArray(gaps) ? gaps : [])

@@ -1,5 +1,5 @@
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
-const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b'
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openai/gpt-4o'
 const OPENROUTER_BASE_URL = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1'
 
 const SUMMARY_SYSTEM_PROMPT = 'You are a research assistant that writes concise, insightful AI summaries of academic papers. Output markdown-formatted summaries covering: key contributions, methodology, results, significance. Keep summaries under 300 words.'
@@ -22,6 +22,9 @@ async function chatCompletion(messages: { role: string; content: string }[], max
     throw new Error(`OpenRouter error ${resp.status}: ${text.slice(0, 500)}`)
   }
   const data = await resp.json()
+  if (!data.choices?.[0]?.message?.content) {
+    throw new Error(`OpenRouter returned unexpected response shape: ${JSON.stringify(data).slice(0, 300)}`)
+  }
   return data.choices[0].message.content
 }
 

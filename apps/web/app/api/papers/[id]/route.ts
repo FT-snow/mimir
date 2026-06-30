@@ -9,7 +9,7 @@ interface PaperContentResponse {
   authors: string[]
   year?: number
   citationCount?: number
-  sections?: { heading: string; content: string }[]
+  sections?: { heading: string; body: string }[]
   citations?: { title: string; authors: string; year?: number }[]
   isFallback?: boolean
   source: string
@@ -25,7 +25,7 @@ export async function GET(
     const fallback = FALLBACK_PAPERS.find((p) => p.id === id)
     if (fallback) {
       return NextResponse.json({
-        id: fallback.id,
+        paperId: fallback.id,
         title: fallback.title,
         abstract: fallback.abstract,
         authors: fallback.authors,
@@ -35,9 +35,7 @@ export async function GET(
         doi: fallback.doi,
         sections: [{ heading: "Abstract", body: fallback.abstract }],
         citations: [],
-        contentSource: "abstract",
-        arxivUrl: null,
-        pdfUrl: null,
+        source: 'fallback',
       })
     }
 
@@ -47,6 +45,9 @@ export async function GET(
     }
 
     const content = await fetchPaperContent(id)
+    if (!content) {
+      return NextResponse.json({ error: 'Paper content not available' }, { status: 404 })
+    }
     return NextResponse.json({
       paperId: id,
       ...content,

@@ -2,6 +2,7 @@ const ARXIV_HTML_URL = 'https://arxiv.org/html/{}'
 const ARXIV_ABS_URL = 'https://arxiv.org/abs/{}'
 
 const contentCache: Record<string, { sections: { heading: string; body: string }[]; citations: { text: string }[]; source: string }> = {}
+const cacheOrder: string[] = []
 const CACHE_MAX_SIZE = 200
 
 function extractSectionsFromHtml(html: string): { heading: string; body: string }[] {
@@ -25,8 +26,8 @@ function extractSectionsFromHtml(html: string): { heading: string; body: string 
     for (let i = 0; i < headings.length; i++) {
       const h = headings[i]
       const start = h.end
-      const end = i + 1 < headings.length ? headings[i + 1].end - (headings[i + 1].end - (headings[i + 1].end - headings[i + 1].text.length)) : html.length
-      const bodyHtml = html.slice(start, i + 1 < headings.length ? headings[i + 1].end - (headings[i + 1].text.length + 10) : html.length)
+      const nextStart = i + 1 < headings.length ? headings[i + 1].end : html.length
+      const bodyHtml = html.slice(start, nextStart)
 
       const paraTexts: string[] = []
       const paraRe = /<p[^>]*>(.*?)<\/p>/gis
@@ -100,6 +101,9 @@ export async function fetchPaperContent(arxivId: string): Promise<{
   source: string
 } | null> {
   if (contentCache[arxivId]) {
+    const idx = cacheOrder.indexOf(arxivId)
+    if (idx > -1) cacheOrder.splice(idx, 1)
+    cacheOrder.push(arxivId)
     return contentCache[arxivId]
   }
 
@@ -117,8 +121,10 @@ export async function fetchPaperContent(arxivId: string): Promise<{
         const result = { sections, citations, source: 'arxiv_html' as const }
 
         if (Object.keys(contentCache).length >= CACHE_MAX_SIZE) {
-          Object.keys(contentCache).forEach(k => delete contentCache[k])
+          const oldest = cacheOrder.shift()
+          if (oldest) delete contentCache[oldest]
         }
+        cacheOrder.push(arxivId)
         contentCache[arxivId] = result
         return result
       }

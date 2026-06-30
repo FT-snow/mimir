@@ -51,9 +51,9 @@ const NODE_VERTEX_SHADER = `
   void main() {
     vec3 pos = position * uProgress;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    float boost = aHighlight > 2.5 ? 1.8 : (aHighlight > 1.5 ? 1.3 : 1.0);
-    gl_PointSize = aSize * boost * (300.0 / -mvPosition.z);
-    gl_PointSize = clamp(gl_PointSize, 3.0, 100.0);
+    float boost = aHighlight > 2.5 ? 2.0 : (aHighlight > 1.5 ? 1.4 : 1.0);
+    gl_PointSize = aSize * boost * (250.0 / -mvPosition.z);
+    gl_PointSize = clamp(gl_PointSize, 2.0, 60.0);
     gl_Position = projectionMatrix * mvPosition;
     vColor = aColor;
     vHighlight = aHighlight;
@@ -66,15 +66,19 @@ const NODE_FRAGMENT_SHADER = `
 
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
-    float alpha = 1.0 - smoothstep(0.35, 0.5, d);
+    float alpha = 1.0 - smoothstep(0.3, 0.5, d);
     if (alpha < 0.01) discard;
-    float brightness = 1.2 + vHighlight * 1.0;
-    vec3 col = vColor * brightness;
+    float brightness = 1.0;
+    vec3 col = vColor;
     if (vHighlight > 2.5) {
-      col += vec3(1.0) * 0.8;
+      brightness = 1.0 + 0.6 * alpha;
+      col = vColor + vec3(0.6, 0.6, 0.6);
+    } else if (vHighlight > 1.5) {
+      brightness = 1.0 + 0.3 * alpha;
+    } else if (vHighlight < 0.5) {
+      brightness = 0.3;
     }
-    alpha *= (0.5 + vHighlight * 0.5);
-    gl_FragColor = vec4(col, alpha);
+    gl_FragColor = vec4(col * brightness, alpha);
   }
 `
 
@@ -92,11 +96,12 @@ const EDGE_VERTEX_SHADER = `
 
 const EDGE_FRAGMENT_SHADER = `
   uniform vec3 uColor;
+  uniform float uEdgeDensity;
   varying float vHighlight;
 
   void main() {
-    float alpha = 0.25 + vHighlight * 0.75;
-    vec3 col = uColor * (1.0 + vHighlight * 0.5);
+    float alpha = uEdgeDensity * (0.08 + vHighlight * 0.35);
+    vec3 col = uColor * (0.5 + vHighlight * 0.5);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -129,6 +134,7 @@ export default function GraphNodes({
   const edgeUniforms = useRef({
     uProgress: { value: 0 },
     uColor: { value: new THREE.Color("#D4A574") },
+    uEdgeDensity: { value: 1.0 },
   })
   const progress = useRef(0)
 
@@ -237,7 +243,7 @@ export default function GraphNodes({
       colors[i * 3 + 2] = c.b
 
       const deg = degreeMap.get(n.id) || 0
-      sizes[i] = 5 + (n.emphasis || 0) * 5 + Math.min(deg, 10)
+      sizes[i] = 2.5 + (n.emphasis || 0) * 2 + Math.min(deg, 30) * 0.25
     }
 
     const highlights = new Float32Array(count).fill(0.5)
@@ -338,6 +344,11 @@ export default function GraphNodes({
     attr.needsUpdate = true
   }, [highlightedId, visibleEdges, nodeMap, edgeGeometry])
 
+  useEffect(() => {
+    const total = visibleEdges.length
+    edgeUniforms.current.uEdgeDensity.value = Math.max(0.08, 1.0 - total / 2000)
+  }, [visibleEdges])
+
   useFrame(() => {
     if (progress.current < 1) {
       progress.current = Math.min(progress.current + 0.02, 1)
@@ -364,7 +375,6 @@ export default function GraphNodes({
           fragmentShader={NODE_FRAGMENT_SHADER}
           transparent
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
         />
       </points>
 

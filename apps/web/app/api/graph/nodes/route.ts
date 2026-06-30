@@ -31,7 +31,10 @@ const SKIP_TYPES = new Set(['textsummary', 'documentchunk', 'textdocument'])
 
 const TYPE_MAP: Record<string, 'paper' | 'concept' | 'field'> = {
   document: 'paper',
-  Entity: 'concept',
+  entity: 'concept',
+  paper: 'paper',
+  concept: 'concept',
+  field: 'field',
 }
 
 function spiralPositions(count: number): { x: number; y: number }[] {
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
       if (!id) continue
       const label = raw.name || raw.id || 'unknown'
       const rawType = (raw.type || 'unknown').toLowerCase()
-      const type = TYPE_MAP[raw.type] || TYPE_MAP[rawType] || 'field'
+      const type = TYPE_MAP[rawType] || 'field'
 
       nodes.push({
         id,

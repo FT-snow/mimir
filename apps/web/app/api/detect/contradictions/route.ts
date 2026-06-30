@@ -68,7 +68,16 @@ Return a JSON array of contradictions. Each object must have: "claim", "contradi
       contradictions = JSON.parse(llmResponse)
     } catch {
       const jsonMatch = llmResponse.match(/\[[\s\S]*?\]/)
-      contradictions = jsonMatch ? JSON.parse(jsonMatch[0]) : []
+      if (jsonMatch) {
+        try {
+          contradictions = JSON.parse(jsonMatch[0])
+        } catch {
+          console.warn('Contradictions: failed to parse JSON from LLM response', llmResponse.slice(0, 200))
+          contradictions = []
+        }
+      } else {
+        contradictions = []
+      }
     }
 
     return NextResponse.json(Array.isArray(contradictions) ? contradictions : [])

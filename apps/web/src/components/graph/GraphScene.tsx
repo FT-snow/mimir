@@ -3,7 +3,7 @@
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, PerspectiveCamera, Sparkles } from "@react-three/drei"
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing"
-import { Suspense, useRef, useEffect } from "react"
+import { Suspense, useRef, useState, useEffect, useCallback } from "react"
 import * as THREE from "three"
 import GraphNodes from "./GraphNodes"
 
@@ -24,16 +24,29 @@ export default function GraphScene({
   onReady?: () => void
 }) {
   const controlsRef = useRef<any>(null)
+  const [autoRotate, setAutoRotate] = useState(false)
+
+  const toggleAutoRotate = useCallback(() => {
+    setAutoRotate(prev => !prev)
+  }, [])
+
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = autoRotate
+      controlsRef.current.autoRotateSpeed = 1.5
+    }
+  }, [autoRotate])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === " " && controlsRef.current) {
+      if (e.key === " " && document.activeElement?.tagName !== "INPUT") {
         e.preventDefault()
+        toggleAutoRotate()
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  }, [toggleAutoRotate])
 
   return (
     <div className="w-full h-full relative" style={{ background: "#0C0C15" }}>
@@ -42,32 +55,33 @@ export default function GraphScene({
           alpha: false,
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.8,
+          toneMappingExposure: 1.2,
         }}
-        camera={{ position: [0, 2, 14], fov: 45 }}
+        camera={{ position: [0, 4, 28], fov: 40 }}
         style={{ width: "100%", height: "100%" }}
       >
-        <PerspectiveCamera makeDefault position={[0, 2, 14]} fov={45} />
+        <PerspectiveCamera makeDefault position={[0, 4, 28]} fov={40} />
         
         <OrbitControls
           ref={controlsRef}
           makeDefault
-          autoRotate={false}
+          autoRotate={autoRotate}
+          autoRotateSpeed={1.5}
           enableDamping
           dampingFactor={0.1}
-          maxDistance={40}
-          minDistance={2}
+          maxDistance={60}
+          minDistance={4}
           maxPolarAngle={Math.PI / 2.2}
           minPolarAngle={0}
         />
 
         <Suspense fallback={null}>
           <Sparkles
-            count={80}
-            scale={[30, 30, 30]}
-            size={0.1}
-            speed={0.05}
-            opacity={0.15}
+            count={60}
+            scale={[40, 40, 40]}
+            size={0.08}
+            speed={0.03}
+            opacity={0.1}
             color="#FFFFFF"
           />
         </Suspense>
@@ -83,9 +97,9 @@ export default function GraphScene({
 
         <EffectComposer>
           <Bloom
-            luminanceThreshold={0.35}
-            luminanceSmoothing={0.04}
-            intensity={0.25}
+            luminanceThreshold={0.9}
+            luminanceSmoothing={0.02}
+            intensity={0.06}
             mipmapBlur
           />
           <Vignette
@@ -95,10 +109,12 @@ export default function GraphScene({
         </EffectComposer>
       </Canvas>
 
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 text-[9px] text-white/15 uppercase tracking-widest pointer-events-none">
+      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 text-[9px] text-white/20 uppercase tracking-widest pointer-events-none">
         <span>Drag to orbit</span>
         <span className="w-px h-2 bg-white/10" />
         <span>Click to explore</span>
+        <span className="w-px h-2 bg-white/10" />
+        <span className={autoRotate ? "text-white/60" : ""}>Space to {autoRotate ? "stop" : "spin"}</span>
       </div>
     </div>
   )
