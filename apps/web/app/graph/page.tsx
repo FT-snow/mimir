@@ -314,8 +314,8 @@ function NodePanel({
       <div className="flex items-start gap-3 px-5 pb-4 pt-5">
         <div className="min-w-0 flex-1">
           <h2 className="font-serif text-lg leading-snug text-text-primary">{node.label}</h2>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-text-secondary">
-            <span aria-hidden className="size-2 rounded-full" style={{ background: NODE_COLORS[node.type] }} />
+          <p className="mt-1.5 text-sm text-text-secondary">
+            <span aria-hidden className="mr-2 inline-block size-2 rounded-full" style={{ background: NODE_COLORS[node.type] }} />
             {[TYPE_LABEL[node.type], node.field, node.year, plural(neighbours.length, "link")].filter(Boolean).join(" · ")}
           </p>
         </div>

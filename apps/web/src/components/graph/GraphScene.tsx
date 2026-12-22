@@ -1,7 +1,7 @@
 "use client"
 
 import { Canvas, useThree } from "@react-three/fiber"
-import { OrbitControls, Sparkles } from "@react-three/drei"
+import { OrbitControls } from "@react-three/drei"
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing"
 import { Suspense, useEffect } from "react"
 import * as THREE from "three"
@@ -20,6 +20,9 @@ export type GraphSceneProps = {
 }
 
 const FOV = 40
+// Match the size of the details panel on the graph page.
+const PANEL_WIDTH = 380
+const PANEL_SHARE = 0.58
 const VIEW_DIRECTION = new THREE.Vector3(0, 1.05, 1).normalize()
 
 /** Places the camera so the whole spiral fits, whatever the number of nodes and the shape of the screen. */
@@ -31,12 +34,29 @@ function FitCamera({ nodeCount }: { nodeCount: number }) {
   useEffect(() => {
     const radius = SPIRAL_SCALE * Math.sqrt(nodeCount) + 0.5
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    const distance = Math.min(70, radius / (halfHeight * Math.min(aspect, 1.15)))
+    const distance = Math.min(70, radius / (halfHeight * Math.min(aspect, 1.2)))
     camera.position.copy(VIEW_DIRECTION).multiplyScalar(distance)
     camera.lookAt(0, 0, 0)
     // Only refit when the orientation changes, so resizing never throws away the reader's own view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, nodeCount, portrait])
+
+  return null
+}
+
+/** Slides the picture into the part of the canvas the details panel leaves free. */
+function ClearPanel({ open }: { open: boolean }) {
+  const camera = useThree((s) => s.camera)
+  const { width, height } = useThree((s) => s.size)
+
+  useEffect(() => {
+    if (!open || !(camera instanceof THREE.PerspectiveCamera)) return
+    const sideways = window.matchMedia("(min-width: 768px)").matches
+    const x = sideways ? PANEL_WIDTH / 2 : 0
+    const y = sideways ? 0 : height * (PANEL_SHARE / 2) - 40
+    camera.setViewOffset(width, height, x, y, width, height)
+    return () => camera.clearViewOffset()
+  }, [camera, open, width, height])
 
   return null
 }
@@ -69,6 +89,7 @@ export default function GraphScene({
     >
       <color attach="background" args={["#0C0B0A"]} />
       <FitCamera nodeCount={nodes.length} />
+      <ClearPanel open={selectedId !== null} />
 
       <OrbitControls
         makeDefault
@@ -81,12 +102,6 @@ export default function GraphScene({
         maxPolarAngle={Math.PI / 2.2}
         minPolarAngle={0}
       />
-
-      {!reducedMotion && (
-        <Suspense fallback={null}>
-          <Sparkles count={60} scale={[40, 40, 40]} size={0.08} speed={0.03} opacity={0.1} color="#FFFFFF" />
-        </Suspense>
-      )}
 
       <Suspense fallback={null}>
         <GraphNodes

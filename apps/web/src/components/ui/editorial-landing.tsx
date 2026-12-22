@@ -62,7 +62,7 @@ export function EditorialLanding() {
 
       <section className="pt-28 md:pt-40">
         <div className="grid gap-x-12 gap-y-4 md:grid-cols-2">
-          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em] md:text-[2.75rem]">Walk from paper to paper</h2>
+          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em] md:text-[2.75rem]">Follow the links</h2>
           <div>
             <p className="max-w-[52ch] text-base leading-relaxed text-text-secondary">
               Turn the graph, choose a paper, and everything it links to lights up. The library that comes with Mimir
@@ -75,13 +75,13 @@ export function EditorialLanding() {
       </section>
 
       <section className="grid gap-x-12 gap-y-20 pt-28 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:pt-40">
-        <div className="md:pt-40">
+        <div>
           <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">Read without leaving</h2>
           <p className="mt-3 max-w-[48ch] text-base leading-relaxed text-text-secondary">
             Open any arXiv paper by its ID. Its sections and references sit on one page, with room for your notes beside them.
           </p>
           <TextLink href="/dashboard#open">Open a paper by ID</TextLink>
-          <Shot href="/search" src={paperShot} alt="A paper open in Mimir, with its sections and a notes field" sizes="(min-width: 768px) 440px, 100vw" className="mt-8" />
+          <Shot href="/papers/1706.03762" src={paperShot} alt="A paper open in Mimir, with its sections and a notes field" sizes="(min-width: 768px) 440px, 100vw" className="mt-8" />
         </div>
         <div>
           <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">Turn a paper into a notebook</h2>
