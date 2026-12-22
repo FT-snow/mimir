@@ -1,7 +1,14 @@
 "use client"
 
 import { ConvexProvider, ConvexReactClient } from "convex/react"
-import { useState } from "react"
+import { createContext, useContext, useState } from "react"
+
+const ConvexAvailable = createContext(false)
+
+/** False when no Convex URL is configured. Convex hooks throw in that case, so check before rendering them. */
+export function useConvexAvailable() {
+  return useContext(ConvexAvailable)
+}
 
 export function ConvexClientProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => {
@@ -16,5 +23,9 @@ export function ConvexClientProvider({ children }: { children: React.ReactNode }
 
   if (!client) return <>{children}</>
 
-  return <ConvexProvider client={client}>{children}</ConvexProvider>
+  return (
+    <ConvexAvailable value={true}>
+      <ConvexProvider client={client}>{children}</ConvexProvider>
+    </ConvexAvailable>
+  )
 }

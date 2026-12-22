@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { fetchPaperContent } from '@/lib/services/arxiv-content'
+import { fetchArxivMetadata, fetchPaperContent } from '@/lib/services/arxiv-content'
 import { fallbackPapers as FALLBACK_PAPERS } from '@/lib/services/fallback-papers'
 
 interface PaperContentResponse {
@@ -44,12 +44,14 @@ export async function GET(
       return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
-    const content = await fetchPaperContent(id)
+    const arxivId = id.replace(/^arxiv:/i, '')
+    const [content, metadata] = await Promise.all([fetchPaperContent(arxivId), fetchArxivMetadata(arxivId)])
     if (!content) {
       return NextResponse.json({ error: 'Paper content not available' }, { status: 404 })
     }
     return NextResponse.json({
       paperId: id,
+      ...metadata,
       ...content,
       source: 'arxiv',
     })

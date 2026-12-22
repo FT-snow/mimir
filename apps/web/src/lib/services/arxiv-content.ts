@@ -18,7 +18,7 @@ function extractSectionsFromHtml(html: string): { heading: string; body: string 
     let match: RegExpExecArray | null
     while ((match = headingRe.exec(html)) !== null) {
       const headingText = match[2].replace(/<[^>]+>/g, '').trim()
-      if (!['abstract', 'references', 'reference'].includes(headingText.toLowerCase())) {
+      if (!['abstract', 'references', 'reference', 'instructions for reporting errors'].includes(headingText.toLowerCase())) {
         headings.push({ level: match[1], text: headingText, end: match.index + match[0].length })
       }
     }
@@ -142,6 +142,55 @@ export async function fetchPaperContent(arxivId: string): Promise<{
     }
 
     return null
+  } catch {
+    return null
+  }
+}
+
+export interface ArxivMetadata {
+  title: string
+  authors: string[]
+  year?: number
+  abstract: string
+  arxivUrl: string
+  pdfUrl: string
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+}
+
+/** Title, authors, year and abstract from the citation meta tags on the arXiv abstract page. */
+export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata | null> {
+  try {
+    const resp = await fetch(ARXIV_ABS_URL.replace('{}', arxivId), {
+      headers: { 'User-Agent': 'ResearchMeshEngine/1.0' },
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!resp.ok) return null
+    const html = await resp.text()
+    const all = (name: string) =>
+      [...html.matchAll(new RegExp(`<meta\\s+name="${name}"\\s+content="([^"]*)"`, 'gi'))].map((m) =>
+        decodeEntities(m[1]).replace(/\s+/g, ' ').trim()
+      )
+    const title = all('citation_title')[0]
+    if (!title) return null
+    const year = parseInt(all('citation_date')[0] || '', 10)
+    return {
+      title,
+      authors: all('citation_author').map((a) => a.split(', ').reverse().join(' ')),
+      year: Number.isNaN(year) ? undefined : year,
+      abstract: all('citation_abstract')[0] || '',
+      arxivUrl: `https://arxiv.org/abs/${arxivId}`,
+      pdfUrl: `https://arxiv.org/pdf/${arxivId}`,
+    }
   } catch {
     return null
   }

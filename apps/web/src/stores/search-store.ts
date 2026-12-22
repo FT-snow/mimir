@@ -17,7 +17,7 @@ export type SearchResult = {
   citationCount: number;
   field: string;
   abstract: string;
-  doi?: string;
+  doi?: string | null;
   relevanceScore: number;
 };
 
@@ -63,13 +63,15 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   setPage: (page) => set({ page }),
   resetFilters: () => set({ filters: defaultFilters, page: 0 }),
   searchPapers: async (query: string, page = 0) => {
-    set({ isSearching: true, error: null });
+    set({ query, page, results: [], totalResults: 0, isSearching: true, error: null });
     try {
       const data = await apiClient.get(`/api/search?q=${encodeURIComponent(query)}&page=${page}`);
       const results = data.results ?? [];
       const total = data.total ?? results.length;
+      if (get().query !== query) return;
       set({ results, totalResults: total, query, page, isSearching: false });
-    } catch (err) {
+    } catch {
+      if (get().query !== query) return;
       set({ error: "Search failed", isSearching: false });
     }
   },
@@ -81,8 +83,13 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     try {
       const data = await apiClient.get(`/api/search?q=${encodeURIComponent(state.query)}&page=${nextPage}`);
       const results = data.results ?? [];
-      set({ results: [...state.results, ...results], totalResults: data.total ?? results.length, page: nextPage, isSearching: false });
-    } catch (err) {
+      if (get().query !== state.query) return;
+      const seen = new Set(state.results.map((r) => r.id));
+      const fresh = results.filter((r: SearchResult) => !seen.has(r.id));
+      // A page with nothing new means the source has run out, whatever total it reported.
+      const totalResults = fresh.length ? (data.total ?? state.totalResults) : state.results.length;
+      set({ results: [...state.results, ...fresh], totalResults, page: nextPage, isSearching: false });
+    } catch {
       set({ error: "Search failed", isSearching: false });
     }
   },

@@ -46,5 +46,5 @@ export async function search(query: string, datasetName = 'research_papers', top
 }
 
 export async function getGraph(datasetId: string): Promise<any> {
-  return request(`${COGNEE_API_URL}/api/v1/datasets/${datasetId}/graph`)
+  return request(`${COGNEE_API_URL}/api/v1/datasets/${datasetId}/graph`, { signal: AbortSignal.timeout(15000) })
 }

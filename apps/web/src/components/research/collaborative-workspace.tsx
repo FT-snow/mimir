@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useCallback } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useQuery, useMutation } from "convex/react"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
@@ -30,7 +30,7 @@ function getGuestIdentity() {
 }
 
 export function CollaborativeWorkspace({ notebookId }: { notebookId: string }) {
-  const identity = useRef(getGuestIdentity())
+  const [identity] = useState(getGuestIdentity)
   const updatePresence = useMutation(api.presence.updatePresence)
   const clearPresence = useMutation(api.presence.clearPresence)
   const presenceData = useQuery(api.presence.getPresence, {
@@ -41,14 +41,14 @@ export function CollaborativeWorkspace({ notebookId }: { notebookId: string }) {
     try {
       await updatePresence({
         notebookId: notebookId as Id<"notebooks">,
-        userId: identity.current.id,
-        userName: identity.current.name,
-        color: identity.current.color,
+        userId: identity.id,
+        userName: identity.name,
+        color: identity.color,
       })
     } catch {
       // silently fail
     }
-  }, [notebookId, updatePresence])
+  }, [identity, notebookId, updatePresence])
 
   useEffect(() => {
     heartbeat()
@@ -57,28 +57,34 @@ export function CollaborativeWorkspace({ notebookId }: { notebookId: string }) {
       clearInterval(interval)
       clearPresence({
         notebookId: notebookId as Id<"notebooks">,
-        userId: identity.current.id,
+        userId: identity.id,
       }).catch(() => {})
     }
-  }, [heartbeat, clearPresence, notebookId])
+  }, [heartbeat, clearPresence, identity, notebookId])
 
-  const others = (presenceData || []).filter((p) => p.userId !== identity.current.id)
+  const others = (presenceData || []).filter((p) => p.userId !== identity.id)
 
   if (others.length === 0) return null
 
   return (
-    <div className="flex items-center gap-1.5 mb-4">
-      <span className="text-[10px] uppercase tracking-widest text-text-muted mr-1">Live</span>
+    <div className="flex items-center gap-1.5">
+      <span className="mr-1 text-sm text-text-muted">Also here</span>
       {others.map((user) => (
-        <div
+        <span
           key={user.userId}
-          className="w-6 h-6 flex items-center justify-center text-[10px] font-medium text-white"
-          style={{ backgroundColor: user.color }}
+          className="flex size-7 items-center justify-center rounded-full border text-xs font-medium text-text-primary"
+          style={{ borderColor: user.color }}
           title={user.userName}
         >
-          {user.userName.slice(0, 2).toUpperCase()}
-        </div>
+          <span aria-hidden>{initials(user.userName)}</span>
+          <span className="sr-only">{user.userName}</span>
+        </span>
       ))}
     </div>
   )
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/)
+  return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase()
 }

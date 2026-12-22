@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import { EditIcon, AlertIcon, CheckIcon } from "@/components/ui/icons"
+import { Button } from "@/components/ui/button"
+import { htmlToText } from "@/lib/html"
 
 interface ContradictionResult {
   claim: string
@@ -9,18 +10,19 @@ interface ContradictionResult {
   source: string
 }
 
+const AUTO_CHECK_AFTER_MS = 5000
+
 export function ContradictionDetector({ content }: { content: string }) {
   const [results, setResults] = useState<ContradictionResult[]>([])
-  const [message, setMessage] = useState<string | null>(null)
-  const [checking, setChecking] = useState(false)
-  const [checked, setChecked] = useState(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lastContentRef = useRef("")
+  const [status, setStatus] = useState<"idle" | "checking" | "done" | "failed">("idle")
+  const lastContentRef = useRef(content)
+  const requestRef = useRef(0)
 
-  const checkContradictions = useCallback(async (text: string) => {
-    if (!text.trim()) return
-    setChecking(true)
-    setChecked(true)
+  const checkContradictions = useCallback(async (html: string) => {
+    const text = htmlToText(html)
+    if (!text) return
+    const request = ++requestRef.current
+    setStatus("checking")
     try {
       const res = await fetch("/api/detect/contradictions", {
         method: "POST",
@@ -29,97 +31,49 @@ export function ContradictionDetector({ content }: { content: string }) {
       })
       if (!res.ok) throw new Error("API error")
       const data = await res.json()
-      setResults(data.contradictions || [])
-      setMessage(data.message || null)
+      if (request !== requestRef.current) return
+      setResults(Array.isArray(data) ? data : data.contradictions ?? [])
+      setStatus("done")
     } catch {
-      setMessage("Failed to check contradictions. Is the server running?")
-    } finally {
-      setChecking(false)
+      if (request === requestRef.current) setStatus("failed")
     }
   }, [])
 
+  // Checks itself once writing pauses. Opening a notebook is not an edit, so it does not trigger a check.
   useEffect(() => {
-    if (!content.trim()) return
     if (content === lastContentRef.current) return
-    lastContentRef.current = content
-
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
+    const timer = setTimeout(() => {
+      lastContentRef.current = content
       checkContradictions(content)
-    }, 5000)
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
-    }
+    }, AUTO_CHECK_AFTER_MS)
+    return () => clearTimeout(timer)
   }, [content, checkContradictions])
 
   return (
-    <div className="mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs uppercase tracking-widest text-text-muted">Contradiction Detector</h3>
-        <button
-          onClick={() => checkContradictions(content)}
-          disabled={checking || !content.trim()}
-          className="group flex items-center gap-1.5 text-[10px] uppercase tracking-wider px-2.5 py-1 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all disabled:opacity-40"
-        >
-          {checking ? (
-            <>
-              <span className="w-2.5 h-2.5 border border-accent-warm border-t-transparent animate-spin" />
-              <span>Checking</span>
-            </>
-          ) : (
-            <>
-              <EditIcon className="text-text-muted group-hover:text-text-primary transition-colors" />
-              <span>Check</span>
-            </>
-          )}
-        </button>
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-medium">Contradictions</h2>
+        <Button variant="outline" onClick={() => checkContradictions(content)} disabled={status === "checking"}>
+          {status === "checking" ? "Checking…" : "Check now"}
+        </Button>
       </div>
-
-      {!checked && !checking && (
-        <p className="text-xs text-text-muted">Edit notebook to auto-detect contradictions</p>
-      )}
-
-      {checking && (
-        <div className="border border-border bg-bg-surface p-3">
-          <div className="flex items-center gap-2 text-xs text-text-muted">
-            <span className="w-2.5 h-2.5 border border-accent-warm border-t-transparent animate-spin" />
-            Scanning 136 knowledge graph papers for conflicting claims...
-          </div>
-        </div>
-      )}
-
-      {!checking && checked && message && !results.length && (
-        <div className="border border-border bg-bg-surface p-3">
-          <p className="text-xs text-text-muted">{message}</p>
-        </div>
-      )}
-
-      {!checking && checked && results.length === 0 && !message && (
-        <div className="border border-border bg-bg-surface p-3">
-          <div className="flex items-center gap-2">
-            <CheckIcon size={12} className="text-accent-sage" />
-            <p className="text-xs text-accent-sage">No contradictions found</p>
-          </div>
-        </div>
-      )}
-
-      {results.length > 0 && (
-        <div className="space-y-2">
+      <p role="status" className={`mt-2 text-sm leading-relaxed ${status === "failed" ? "text-accent-terracotta" : "text-text-muted"}`}>
+        {status === "idle" && "Compares your notes with papers in the graph. Runs when you pause after an edit."}
+        {status === "checking" && "Comparing your notes with papers in the graph."}
+        {status === "failed" && "The check did not finish. Try again in a moment."}
+        {status === "done" && (results.length ? `${results.length} to look at` : "None found in these notes.")}
+      </p>
+      {status !== "failed" && results.length > 0 && (
+        <ul className="mt-4 space-y-5">
           {results.map((r, i) => (
-            <div key={i} className="border border-border bg-bg-surface overflow-hidden">
-              <div className="flex items-center gap-2 px-3 py-2 bg-red-400/5 border-b border-border">
-                <AlertIcon className="shrink-0 text-accent-warm" />
-                <span className="text-[11px] text-text-primary font-medium leading-snug">"{r.claim}"</span>
-              </div>
-              <div className="px-3 py-2">
-                <p className="text-[11px] text-text-muted leading-relaxed mb-1.5">{r.contradiction}</p>
-                <p className="text-[10px] text-accent-warm/60 tracking-wide">{r.source}</p>
-              </div>
-            </div>
+            <li key={i} className="text-sm leading-relaxed">
+              <p className="font-medium text-text-primary">“{r.claim}”</p>
+              <p className="mt-1 text-text-secondary">{r.contradiction}</p>
+              {r.source && <p className="mt-1 text-text-muted">Source: {r.source}</p>}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   )
 }

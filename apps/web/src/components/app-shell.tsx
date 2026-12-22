@@ -1,25 +1,19 @@
-"use client";
-
-import { usePathname } from "next/navigation";
-import { NavBarDemo } from "@/components/nav-bar-demo";
+import { NavBar, TabBar } from "@/components/nav-bar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-
-  if (pathname === "/") {
-    return <>{children}</>;
-  }
-
-  if (pathname.startsWith("/graph")) {
-    return <>{children}</>;
-  }
-
   return (
-    <div className="h-screen w-full relative flex flex-col">
-      <NavBarDemo />
-      <div className="flex-1 overflow-y-auto pt-12 min-h-0">
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#content"
+        className="sr-only z-50 bg-primary px-4 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+      >
+        Skip to content
+      </a>
+      <NavBar />
+      <main id="content" tabIndex={-1} className="flex flex-1 flex-col pb-(--tabs) outline-none">
         {children}
-      </div>
+      </main>
+      <TabBar />
     </div>
   );
 }

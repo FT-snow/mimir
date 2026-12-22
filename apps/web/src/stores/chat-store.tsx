@@ -6,22 +6,25 @@ type Message = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  citations?: { id: string; title: string; snippet: string }[];
+  sources?: { id: string; text: string; score?: number }[];
 };
 
 type ChatState = {
   messages: Message[];
   isLoading: boolean;
+  /** The message that got no answer, kept so it can be sent again. */
+  failed: string | null;
 };
 
 type Action = 
   | { type: 'ADD_MESSAGE'; payload: Message }
   | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'UPDATE_LAST_MESSAGE'; payload: string };
+  | { type: 'SET_FAILED'; payload: string | null };
 
 const initialState: ChatState = {
   messages: [],
   isLoading: false,
+  failed: null,
 };
 
 function chatReducer(state: ChatState, action: Action): ChatState {
@@ -30,12 +33,8 @@ function chatReducer(state: ChatState, action: Action): ChatState {
       return { ...state, messages: [...state.messages, action.payload] };
     case 'SET_LOADING':
       return { ...state, isLoading: action.payload };
-    case 'UPDATE_LAST_MESSAGE':
-      const newMessages = [...state.messages];
-      if (newMessages.length > 0) {
-        newMessages[newMessages.length - 1].content += action.payload;
-      }
-      return { ...state, messages: newMessages };
+    case 'SET_FAILED':
+      return { ...state, failed: action.payload };
     default:
       return state;
   }
@@ -43,30 +42,42 @@ function chatReducer(state: ChatState, action: Action): ChatState {
 
 const ChatContext = createContext<{
   state: ChatState;
-  dispatch: React.Dispatch<Action>;
   sendMessage: (content: string) => Promise<void>;
+  retry: () => Promise<void>;
 } | undefined>(undefined);
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const [state, dispatch] = useReducer(chatReducer, initialState);
 
-  const sendMessage = async (content: string) => {
-    dispatch({ type: 'ADD_MESSAGE', payload: { id: Date.now().toString(), role: 'user', content } });
+  const requestAnswer = async (content: string) => {
+    dispatch({ type: 'SET_FAILED', payload: null });
     dispatch({ type: 'SET_LOADING', payload: true });
-    
     try {
-      // Assuming a /chat endpoint exists on the backend.
       const response = await apiClient.post('/api/chat', { message: content });
-      dispatch({ type: 'ADD_MESSAGE', payload: { id: (Date.now() + 1).toString(), role: 'assistant', content: response.message } });
+      if (!response.answer) throw new Error('Empty answer');
+      dispatch({
+        type: 'ADD_MESSAGE',
+        payload: { id: crypto.randomUUID(), role: 'assistant', content: response.answer, sources: response.sources },
+      });
     } catch (error) {
       console.warn("Failed to send chat message:", error);
+      dispatch({ type: 'SET_FAILED', payload: content });
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
   };
 
+  const sendMessage = async (content: string) => {
+    dispatch({ type: 'ADD_MESSAGE', payload: { id: crypto.randomUUID(), role: 'user', content } });
+    await requestAnswer(content);
+  };
+
+  const retry = async () => {
+    if (state.failed) await requestAnswer(state.failed);
+  };
+
   return (
-    <ChatContext.Provider value={{ state, dispatch, sendMessage }}>
+    <ChatContext.Provider value={{ state, sendMessage, retry }}>
       {children}
     </ChatContext.Provider>
   );

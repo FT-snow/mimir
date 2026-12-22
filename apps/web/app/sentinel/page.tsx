@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const slides = [
   {
@@ -211,133 +214,81 @@ const slides = [
 export default function SentinelPresentation() {
   const [idx, setIdx] = useState(0);
   const slide = slides[idx];
+  const last = slides.length - 1;
+  const cover = idx === 0 || idx === last;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("[role=dialog]")) return;
+      if (e.key === "ArrowRight") setIdx((i) => Math.min(last, i + 1));
+      if (e.key === "ArrowLeft") setIdx((i) => Math.max(0, i - 1));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [last]);
 
   return (
-    <div className="relative min-h-screen bg-bg-primary text-text-primary overflow-hidden">
-      <div className="fixed inset-0 z-0 opacity-[0.03]">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(196,149,106,0.3)_0%,_transparent_70%)]" />
-      </div>
-
-      <div className="fixed top-4 left-4 z-20 flex items-center gap-2">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent-warm">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        </svg>
-        <span className="font-serif text-sm tracking-wider text-text-muted">SENTINEL</span>
-      </div>
-
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-4">
-        <button
-          onClick={() => setIdx(Math.max(0, idx - 1))}
-          disabled={idx === 0}
-          className="p-2 border border-border text-text-muted hover:text-text-primary disabled:opacity-30 transition-all"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="15 18 9 12 15 6" /></svg>
-        </button>
-        <span className="font-mono text-xs text-text-muted tabular-nums">
-          {String(idx + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
-        </span>
-        <button
-          onClick={() => setIdx(Math.min(slides.length - 1, idx + 1))}
-          disabled={idx === slides.length - 1}
-          className="p-2 border border-border text-text-muted hover:text-text-primary disabled:opacity-30 transition-all"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="9 18 15 12 9 6" /></svg>
-        </button>
-      </div>
-
-      <div className="fixed bottom-4 right-4 z-20">
-        <div className="flex gap-1">
-          {slides.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setIdx(i)}
-              className={`h-2 transition-all ${
-                i === idx ? "w-6 bg-accent-warm" : "w-2 bg-surface hover:bg-text-muted"
-              }`}
+    <div className="flex flex-1 flex-col">
+      <section
+        aria-roledescription="slide"
+        aria-label={`Slide ${idx + 1} of ${slides.length}`}
+        aria-live="polite"
+        className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 py-12 md:px-8"
+      >
+        {cover ? (
+          <>
+            <h1 className="font-serif text-5xl leading-none md:text-7xl">{slide.title}</h1>
+            {slide.subtitle && <p className="mt-5 font-serif text-xl text-accent-warm md:text-2xl">{slide.subtitle}</p>}
+            <p
+              className="mt-8 max-w-3xl font-serif text-2xl leading-snug md:text-3xl"
+              dangerouslySetInnerHTML={{ __html: slide.body }}
             />
-          ))}
-        </div>
-      </div>
-
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-6 py-20">
-        <div className="max-w-4xl w-full">
-          {idx === 0 ? (
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-20 h-20 border border-accent-warm/20 bg-card mb-8">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent-warm">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <h1 className="font-serif text-5xl lg:text-7xl tracking-wider mb-4 text-text-primary">
-                {slide.title}
-              </h1>
-              <p className="font-serif text-xl lg:text-2xl text-accent-warm mb-3">
-                {slide.subtitle}
-              </p>
-              <p className="font-serif text-sm text-text-muted mb-8">{slide.tag}</p>
+            {(slide.callout || slide.tag) && <p className="mt-8 text-base text-text-secondary">{slide.callout || slide.tag}</p>}
+          </>
+        ) : (
+          <>
+            <h1 className="font-serif text-3xl leading-tight md:text-5xl">{slide.title}</h1>
+            {slide.subtitle && <p className="mt-3 text-lg text-accent-warm">{slide.subtitle}</p>}
+            {slide.body && (
               <p
-                className="font-serif text-2xl lg:text-3xl"
+                className="mt-6 max-w-[65ch] text-base leading-relaxed text-text-secondary md:text-lg"
                 dangerouslySetInnerHTML={{ __html: slide.body }}
               />
-            </div>
-          ) : idx === slides.length - 1 ? (
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-20 h-20 border border-accent-sage/20 bg-card mb-8">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent-sage">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <h1 className="font-serif text-5xl lg:text-7xl tracking-wider mb-8 text-text-primary">
-                {slide.title}
-              </h1>
-              <p
-                className="font-serif text-2xl lg:text-3xl max-w-3xl mx-auto leading-relaxed mb-6"
-                dangerouslySetInnerHTML={{ __html: slide.body }}
-              />
-              <p className="font-serif text-xl text-accent-sage">{slide.callout}</p>
-              <div className="mt-12 flex items-center justify-center gap-3 text-sm text-text-muted">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-                <span className="tracking-wider font-serif">SENTINEL</span>
-                <span className="text-accent-sage">&rarr;</span>
-                <span className="text-accent-sage">TRUST</span>
-              </div>
-            </div>
-          ) : (
-            <>
-              <p className="font-serif text-xs tracking-[0.2em] text-accent-warm uppercase mb-2">
-                {slide.subtitle}
-              </p>
-              <h2 className="font-serif text-3xl lg:text-5xl mb-6 text-text-primary">
-                {slide.title}
-              </h2>
+            )}
+            {slide.items && (
+              <ul className="mt-6 max-w-[65ch] list-disc space-y-2.5 pl-5 text-base leading-relaxed marker:text-accent-warm">
+                {slide.items.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            )}
+            {slide.callout && <p className="mt-8 rounded-md bg-card px-5 py-4 font-serif text-lg">{slide.callout}</p>}
+          </>
+        )}
+      </section>
 
-              {slide.body && (
-                <p
-                  className="font-serif text-base lg:text-lg text-text-muted max-w-2xl mb-8 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: slide.body }}
-                />
-              )}
-
-              {slide.items && (
-                <ul className="space-y-3 mb-8">
-                  {slide.items.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 font-serif text-base text-text-primary">
-                      <span className="mt-1.5 w-1.5 h-1.5 bg-accent-warm shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {slide.callout && (
-                <div className="border-l-2 border-accent-warm pl-4 py-2 bg-card">
-                  <p className="font-serif text-base text-accent-warm">
-                    {slide.callout}
-                  </p>
-                </div>
-              )}
-            </>
-          )}
+      <div className="sticky bottom-(--tabs) border-t border-border bg-bg-primary">
+        <div className="mx-auto flex max-w-4xl items-center gap-4 px-5 py-2 md:px-8">
+          <Button variant="outline" size="icon" className="size-11" aria-label="Previous slide" disabled={idx === 0} onClick={() => setIdx(idx - 1)}>
+            <ChevronLeft strokeWidth={1.5} />
+          </Button>
+          <div className="hidden flex-1 md:flex">
+            {slides.map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setIdx(i)}
+                aria-label={`Slide ${i + 1}: ${s.title}`}
+                aria-current={i === idx ? "true" : undefined}
+                className="group flex h-11 flex-1 items-center px-0.5"
+              >
+                <span className={cn("h-1 w-full transition-colors", i === idx ? "bg-accent-warm" : "bg-control group-hover:bg-text-muted")} />
+              </button>
+            ))}
+          </div>
+          <span className="flex-1 text-center text-sm tabular-nums text-text-secondary md:flex-none">{idx + 1} of {slides.length}</span>
+          <Button variant="outline" size="icon" className="size-11" aria-label="Next slide" disabled={idx === last} onClick={() => setIdx(idx + 1)}>
+            <ChevronRight strokeWidth={1.5} />
+          </Button>
         </div>
       </div>
     </div>

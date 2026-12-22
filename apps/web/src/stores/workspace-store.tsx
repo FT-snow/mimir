@@ -23,14 +23,14 @@ type Action =
 const initialState: State = {
   workspaces: [],
   activeWorkspaceId: null,
-  isLoading: false,
+  isLoading: true,
   error: null,
 };
 
 function workspaceReducer(state: State, action: Action): State {
   switch (action.type) {
     case "SET_WORKSPACES":
-      return { ...state, workspaces: action.payload, error: null };
+      return { ...state, workspaces: action.payload, isLoading: false, error: null };
     case "SET_ACTIVE_WORKSPACE":
       return { ...state, activeWorkspaceId: action.payload };
     case "SET_LOADING":

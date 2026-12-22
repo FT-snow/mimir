@@ -1,141 +1,153 @@
-"use client";
+import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { fieldClass } from "@/components/page";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PaperMesh } from "@/components/ui/paper-mesh";
+import { layoutMesh } from "@/lib/mesh-layout";
+import { cn } from "@/lib/utils";
+import graphShot from "../../../public/screens/graph.webp";
+import notebookShot from "../../../public/screens/notebook.webp";
+import paperShot from "../../../public/screens/paper.webp";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-import gsap from "gsap";
-import { GLSLHills } from "@/components/ui/glsl-hills";
-
-const navCards = [
-  {
-    title: "Dashboard",
-    desc: "Import papers, track stats, navigate your research ecosystem.",
-    path: "/dashboard",
-    colSpan: "col-span-1",
-    rowSpan: "row-span-1",
-  },
-  {
-    title: "Graph",
-    desc: "3D knowledge network — explore connections between concepts.",
-    path: "/graph",
-    colSpan: "col-span-1",
-    rowSpan: "row-span-2",
-  },
-  {
-    title: "Search",
-    desc: "Discover papers across Semantic Scholar and beyond.",
-    path: "/search",
-    colSpan: "col-span-1",
-    rowSpan: "row-span-1",
-  },
-  {
-    title: "Notebooks",
-    desc: "AI-powered research notebooks with live analysis.",
-    path: "/notebooks",
-    colSpan: "col-span-1",
-    rowSpan: "row-span-1",
-  },
-  {
-    title: "AI Chat",
-    desc: "Ask questions grounded in papers from your graph.",
-    path: "/ai",
-    colSpan: "col-span-1",
-    rowSpan: "row-span-1",
-  },
+const questions = [
+  "What problem did the Transformer solve that recurrent networks had?",
+  "How do graph neural networks pass information between nodes?",
+  "Compare BERT and GPT as ways to pre-train a language model.",
 ];
 
+const footerLinks = [
+  { name: "Dashboard", href: "/dashboard" },
+  { name: "Search papers", href: "/search" },
+  { name: "Knowledge graph", href: "/graph" },
+  { name: "Paper library", href: "/papers" },
+  { name: "Notebooks", href: "/notebooks" },
+  { name: "Assistant", href: "/ai" },
+  { name: "Settings", href: "/settings" },
+];
+
+const mesh = layoutMesh();
+const mostLinked = mesh.papers.reduce((best, p, i) => (p.links.length > mesh.papers[best].links.length ? i : best), 0);
+
 export function EditorialLanding() {
-  const router = useRouter();
-  const headlineRef = useRef<HTMLHeadingElement>(null);
-  const subtitleRef = useRef<HTMLParagraphElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const footerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
-
-    tl.fromTo(
-      headlineRef.current,
-      { opacity: 0, y: 24 },
-      { opacity: 1, y: 0, duration: 0.8 }
-    )
-    .fromTo(
-      subtitleRef.current,
-      { opacity: 0, y: 16 },
-      { opacity: 1, y: 0, duration: 0.6 },
-      "-=0.4"
-    )
-    .fromTo(
-      gridRef.current ? Array.from(gridRef.current.children) : [],
-      { opacity: 0, y: 20 },
-      { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 },
-      "-=0.3"
-    )
-    .fromTo(
-      footerRef.current,
-      { opacity: 0 },
-      { opacity: 1, duration: 0.4 },
-      "-=0.2"
-    );
-  }, []);
-
   return (
-    <div className="relative flex h-full w-full flex-col items-center overflow-hidden bg-bg-primary">
-      <div className="absolute inset-0 z-0">
-        <GLSLHills />
-      </div>
-      <div className="relative z-10 flex-1 overflow-y-auto w-full">
-        <div className="max-w-5xl mx-auto px-8 pt-28 pb-16">
-          <div className="mb-16">
-            <h1
-              ref={headlineRef}
-              className="font-serif text-5xl sm:text-6xl md:text-7xl leading-[1.08] tracking-tight text-text-primary"
-            >
-              Research Mesh
-              <br />
-              <span className="text-text-muted">Engine</span>
-            </h1>
-            <p
-              ref={subtitleRef}
-              className="mt-6 max-w-xl text-base text-text-secondary leading-relaxed"
-            >
-              An AI-powered research operating system. Import papers, explore a living
-              knowledge graph, and interact with your research through intelligent notebooks.
-            </p>
-          </div>
-
-          <div
-            ref={gridRef}
-            className="grid grid-cols-2 md:grid-cols-3 gap-3"
-          >
-            {navCards.map((card) => (
-              <motion.button
-                key={card.title}
-                onClick={() => router.push(card.path)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className={`${card.colSpan} ${card.rowSpan} group text-left bg-card/80 backdrop-blur-sm border border-border/60 hover:border-text-muted/30 transition-colors duration-300 p-5`}
-              >
-                <div className="flex flex-col h-full">
-                  <h3 className="font-serif text-lg text-text-primary group-hover:text-accent-warm transition-colors duration-300">
-                    {card.title}
-                  </h3>
-                  <p className="text-sm text-text-muted mt-1.5 leading-relaxed">
-                    {card.desc}
-                  </p>
-                </div>
-              </motion.button>
-            ))}
-          </div>
-
-          <footer ref={footerRef} className="mt-16 pt-6 border-t border-border/60">
-            <p className="text-xs text-text-muted">
-              &copy; 2026 Research Mesh Engine
-            </p>
-          </footer>
+    <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
+      <section className="grid items-center gap-x-12 gap-y-10 pt-10 md:pt-14 lg:min-h-[calc(100dvh-var(--header))] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:py-8">
+        <div>
+          <h1 className="font-serif text-[2.625rem] leading-[1.05] tracking-[-0.02em] md:text-6xl">
+            See how research papers connect
+          </h1>
+          <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-text-secondary">
+            Mimir is a research workspace. Search for papers, follow the links between them in a 3D graph, and keep
+            notebooks with an AI assistant.
+          </p>
+          <form action="/search" role="search" className="mt-8 flex max-w-lg gap-2">
+            <input
+              type="search"
+              name="q"
+              required
+              aria-label="Search papers"
+              placeholder="Topic, title or method"
+              className={cn(fieldClass, "h-12 min-w-0 px-4 md:text-base")}
+            />
+            <Button type="submit" size="lg" className="h-12 text-base">Search</Button>
+          </form>
+          <Link href="/graph" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-3 h-12 text-base")}>
+            Explore the 3D graph
+            <ArrowRight aria-hidden />
+          </Link>
         </div>
-      </div>
+        <PaperMesh papers={mesh.papers} edges={mesh.edges} start={mostLinked} />
+      </section>
+
+      <section className="pt-28 md:pt-40">
+        <div className="grid gap-x-12 gap-y-4 md:grid-cols-2">
+          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em] md:text-[2.75rem]">Walk from paper to paper</h2>
+          <div>
+            <p className="max-w-[52ch] text-base leading-relaxed text-text-secondary">
+              Turn the graph, choose a paper, and everything it links to lights up. The library that comes with Mimir
+              has {mesh.papers.length} papers, from attention to astrophysics, so there is something to explore before you add your own.
+            </p>
+            <TextLink href="/papers">Browse them as a list</TextLink>
+          </div>
+        </div>
+        <Shot href="/graph" src={graphShot} alt="The 3D graph with one paper selected and its linked papers highlighted" sizes="(min-width: 1152px) 1088px, 100vw" className="mt-10" />
+      </section>
+
+      <section className="grid gap-x-12 gap-y-20 pt-28 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:pt-40">
+        <div className="md:pt-40">
+          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">Read without leaving</h2>
+          <p className="mt-3 max-w-[48ch] text-base leading-relaxed text-text-secondary">
+            Open any arXiv paper by its ID. Its sections and references sit on one page, with room for your notes beside them.
+          </p>
+          <TextLink href="/dashboard#open">Open a paper by ID</TextLink>
+          <Shot href="/search" src={paperShot} alt="A paper open in Mimir, with its sections and a notes field" sizes="(min-width: 768px) 440px, 100vw" className="mt-8" />
+        </div>
+        <div>
+          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">Turn a paper into a notebook</h2>
+          <p className="mt-3 max-w-[52ch] text-base leading-relaxed text-text-secondary">
+            A notebook starts with the abstract and an AI summary. As you write, it can check your claims against
+            papers in the graph and suggest questions nobody has covered.
+          </p>
+          <TextLink href="/notebooks">Open notebooks</TextLink>
+          <Shot href="/notebooks" src={notebookShot} alt="A notebook with a paper's abstract, and checks for contradictions and research gaps" sizes="(min-width: 768px) 620px, 100vw" className="mt-8" />
+        </div>
+      </section>
+
+      <section className="grid gap-x-12 gap-y-6 pt-28 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:pt-40">
+        <div>
+          <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">Ask the assistant</h2>
+          <p className="mt-3 max-w-[40ch] text-base leading-relaxed text-text-secondary">
+            Answers draw on passages from the graph, and list the ones they used.
+          </p>
+        </div>
+        <ul>
+          {questions.map((q) => (
+            <li key={q}>
+              <Link
+                href={`/ai?q=${encodeURIComponent(q)}`}
+                className="group flex items-center justify-between gap-6 py-4 font-serif text-xl leading-snug text-text-secondary transition-colors hover:text-text-primary md:text-2xl"
+              >
+                {q}
+                <ArrowRight className="size-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={1.5} aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <footer className="grid gap-x-12 gap-y-8 pb-16 pt-28 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:pt-40">
+        <div>
+          <p className="font-serif text-3xl">Mimir</p>
+          <p className="mt-2 text-sm text-text-muted">&copy; 2026 Research Mesh Engine</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+            {footerLinks.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="flex min-h-11 items-center text-sm text-text-secondary transition-colors hover:text-text-primary md:min-h-9">{l.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </footer>
     </div>
+  );
+}
+
+function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-base text-accent-warm underline-offset-4 hover:underline">
+      {children}
+      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+    </Link>
+  );
+}
+
+function Shot({ href, src, alt, sizes, className }: { href: string; src: StaticImageData; alt: string; sizes: string; className?: string }) {
+  return (
+    <Link href={href} className={cn("group block overflow-hidden bg-card", className)}>
+      <Image src={src} alt={alt} sizes={sizes} className="h-auto w-full transition-transform duration-500 ease-out group-hover:scale-[1.015]" />
+    </Link>
   );
 }

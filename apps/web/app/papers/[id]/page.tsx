@@ -1,312 +1,232 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useParams, useRouter } from "next/navigation"
-import { apiClient } from "@/lib/api"
+import { useParams } from "next/navigation"
+import Link from "next/link"
+import { ArrowLeft, ChevronDown } from "lucide-react"
+import { Bar, Page, StateMessage } from "@/components/page"
+import { AddToGraphButton } from "@/components/research/add-to-graph-button"
+import { NotebookButton } from "@/components/research/notebook-button"
+import { PaperNotes } from "@/components/research/paper-notes"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { byline, externalLinks, readCachedPaper, type PaperSummary } from "@/lib/paper"
+import { cn } from "@/lib/utils"
 
-const STORAGE_PREFIX = "mimir-paper-"
-
-interface PaperSection {
-  heading: string
-  body: string
+type PaperContent = PaperSummary & {
+  sections: { heading: string; body: string }[]
+  citations: { text: string }[]
 }
 
-interface PaperCitation {
-  text: string
-}
+type LoadState = "loading" | "ready" | "missing" | "failed"
 
-interface PaperContent {
-  id: string
-  title: string
-  authors: string[]
-  year: number
-  abstract: string
-  field: string
-  citationCount: number
-  doi?: string
-  sections: PaperSection[]
-  citations: PaperCitation[]
-  contentSource: string
-  arxivUrl?: string
-  pdfUrl?: string
+const sectionId = (index: number) => `section-${index}`
+
+function normalise(id: string, data: Partial<PaperContent>, cached: PaperSummary | null): PaperContent {
+  const abstract = data.abstract || cached?.abstract || ""
+  return {
+    id,
+    title: data.title || cached?.title || `arXiv ${id}`,
+    authors: data.authors ?? cached?.authors ?? [],
+    year: data.year ?? cached?.year,
+    abstract,
+    field: data.field ?? cached?.field,
+    citationCount: data.citationCount ?? cached?.citationCount,
+    doi: data.doi ?? cached?.doi,
+    sections: (data.sections ?? []).filter((s) => s.body && s.body !== abstract && s.heading !== "Abstract"),
+    citations: data.citations ?? [],
+  }
 }
 
 export default function PaperDetailPage() {
   const params = useParams() as { id: string }
-  const router = useRouter()
-  const paperId = params.id
+  const paperId = decodeURIComponent(params.id)
 
   const [paper, setPaper] = useState<PaperContent | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [activeSection, setActiveSection] = useState<string>("Abstract")
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
-  const [citPopup, setCitPopup] = useState<{ text: string; x: number; y: number } | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [state, setState] = useState<LoadState>("loading")
 
-  // Load paper
-  useEffect(() => {
+  const load = useCallback(() => {
     let cancelled = false
+    const cached = readCachedPaper(paperId)
 
-    // Check sessionStorage first (instant load from search click)
-    const cached = sessionStorage.getItem(`paper-data-${paperId}`)
-    if (cached) {
-      try {
-        const data = JSON.parse(cached)
-        if (!cancelled) {
-          setPaper(data)
-          setLoading(false)
-          // Still fetch in background for updates
+    fetch(`/api/papers/${encodeURIComponent(paperId)}`)
+      .then(async (res) => {
+        if (cancelled) return
+        if (!res.ok) {
+          setState(res.status === 404 ? "missing" : "failed")
+          return
         }
-      } catch {}
-    }
-
-    // Also check localStorage for notes
-    const savedNotes = localStorage.getItem(`${STORAGE_PREFIX}${paperId}`)
-
-    // Fetch from API
-    apiClient.get(`/api/papers/${paperId}`)
-      .then((data: any) => {
-        if (!cancelled) {
-          setPaper(data)
-          setLoading(false)
-          // Cache in localStorage (metadata only)
-          localStorage.setItem(`${STORAGE_PREFIX}${paperId}`, JSON.stringify(data))
-          // Expand first section by default
-          if (data.sections?.length > 0) {
-            setExpandedSections(new Set([data.sections[0].heading]))
-          }
-        }
+        const data = await res.json()
+        if (cancelled) return
+        setPaper(normalise(paperId, data, cached))
+        setState("ready")
       })
-      .catch((err: any) => {
-        if (!cancelled) {
-          setError("Failed to load paper. Please try again.")
-          setLoading(false)
-        }
+      .catch(() => {
+        if (!cancelled) setState("failed")
       })
 
     return () => { cancelled = true }
   }, [paperId])
 
-  const handleSave = useCallback(async () => {
-    if (!paper) return
-    setSaving(true)
-    try {
-      localStorage.setItem(`${STORAGE_PREFIX}${paperId}`, JSON.stringify(paper))
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
-    } finally {
-      setSaving(false)
-    }
-  }, [paper, paperId])
+  useEffect(() => {
+    // Coming from search, the title and abstract are already known: show them while the full text loads.
+    const cached = readCachedPaper(paperId)
+    setPaper(cached ? normalise(paperId, {}, cached) : null)
+    setState("loading")
+    return load()
+  }, [paperId, load])
 
-  const toggleSection = (heading: string) => {
-    setExpandedSections(prev => {
-      const next = new Set(prev)
-      if (next.has(heading)) next.delete(heading)
-      else next.add(heading)
-      return next
-    })
-  }
+  useEffect(() => {
+    if (paper) document.title = `${paper.title} | Mimir`
+  }, [paper])
 
-  const scrollToSection = (heading: string) => {
-    setActiveSection(heading)
-    const el = document.getElementById(`section-${heading.replace(/\s+/g, "-")}`)
-    el?.scrollIntoView({ behavior: "smooth" })
-  }
-
-  if (loading) {
+  if (!paper) {
     return (
-      <div className="min-h-screen bg-bg-primary flex items-center justify-center">
-        <div className="flex items-center gap-3">
-          <span className="w-5 h-5 border border-accent-warm border-t-transparent animate-spin" />
-          <span className="text-sm text-text-muted">Loading paper...</span>
-        </div>
-      </div>
+      <Page>
+        <BackLink />
+        {state === "loading" ? (
+          <div role="status" aria-label="Loading paper" className="max-w-[44rem]">
+            <Bar className="h-8 w-4/5" />
+            <Bar className="mt-4 h-4 w-1/2" />
+            <Bar className="mt-12 h-4 w-full" />
+            <Bar className="mt-3 h-4 w-full" />
+            <Bar className="mt-3 h-4 w-3/5" />
+          </div>
+        ) : (
+          <>
+            <h1 className="mb-6 font-serif text-[1.75rem] leading-tight">{state === "missing" ? "Paper not found" : "Paper unavailable"}</h1>
+            <StateMessage
+              tone={state === "failed" ? "error" : "neutral"}
+              title={state === "missing" ? `There is no readable text for “${paperId}”` : "The paper could not be loaded"}
+              action={
+                <>
+                  {state === "failed" && (
+                    <Button variant="outline" onClick={() => { setState("loading"); load() }}>Try again</Button>
+                  )}
+                  <Link href="/search" className={buttonVariants()}>Search papers</Link>
+                </>
+              }
+            >
+              {state === "missing"
+                ? "Mimir can open arXiv papers and the papers in its library. Others can be read on their publisher’s site."
+                : "arXiv may be slow or unreachable."}
+            </StateMessage>
+          </>
+        )}
+      </Page>
     )
   }
 
-  if (error || !paper) {
-    return (
-      <div className="min-h-screen bg-bg-primary flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <h1 className="font-serif text-xl text-text-primary mb-2">Paper not found</h1>
-          <p className="text-sm text-text-muted mb-6">{error || "This paper could not be loaded."}</p>
-          <button onClick={() => router.push("/search")} className="text-xs uppercase tracking-widest px-4 py-2 border border-border text-text-muted hover:text-text-primary transition-all">
-            Back to Search
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  const sections = paper.sections || []
-  const sectionHeadings = sections.map(s => s.heading).filter(Boolean)
+  const links = externalLinks(paper)
+  const outline = [
+    ...(paper.abstract ? [{ id: "abstract", label: "Abstract" }] : []),
+    ...paper.sections.map((s, i) => ({ id: sectionId(i), label: s.heading || `Part ${i + 1}` })),
+    ...(paper.citations.length ? [{ id: "references", label: `References (${paper.citations.length})` }] : []),
+  ]
 
   return (
-    <div className="min-h-screen bg-bg-primary">
-      {/* Top navigation bar */}
-      <div className="sticky top-0 z-40 bg-bg-primary/90 backdrop-blur-sm border-b border-border">
-        <div className="max-w-6xl mx-auto px-6 h-12 flex items-center justify-between">
-          <button onClick={() => router.back()} className="text-xs uppercase tracking-widest text-text-muted hover:text-text-primary transition-colors">
-            &larr; Back
-          </button>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="text-xs uppercase tracking-wider px-3 py-1.5 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all disabled:opacity-40"
-            >
-              {saving ? "Saving..." : saved ? "Saved!" : "Save"}
-            </button>
-            <button
-              onClick={() => router.push(`/notebooks/new?title=${encodeURIComponent(paper.title)}&abstract=${encodeURIComponent(paper.abstract)}`)}
-              className="text-xs uppercase tracking-wider px-3 py-1.5 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all"
-            >
-              + Notebook
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-8 flex gap-8">
-        {/* Sidebar — Table of Contents */}
-        {sectionHeadings.length > 0 && (
-          <aside className="hidden lg:block w-56 shrink-0">
-            <div className="sticky top-20 space-y-1">
-              <h3 className="text-[10px] uppercase tracking-widest text-text-muted mb-3">Contents</h3>
-              {sectionHeadings.map((h) => (
-                <button
-                  key={h}
-                  onClick={() => scrollToSection(h)}
-                  className={`block w-full text-left text-xs py-1.5 px-2 border-l-2 transition-all ${
-                    activeSection === h
-                      ? "border-accent-warm text-text-primary bg-accent-warm/5"
-                      : "border-transparent text-text-muted hover:text-text-primary hover:border-text-muted/30"
-                  }`}
-                >
-                  {h}
-                </button>
-              ))}
-              {paper.citations?.length > 0 && (
-                <button
-                  onClick={() => scrollToSection("References")}
-                  className={`block w-full text-left text-xs py-1.5 px-2 border-l-2 transition-all ${
-                    activeSection === "References"
-                      ? "border-accent-warm text-text-primary bg-accent-warm/5"
-                      : "border-transparent text-text-muted hover:text-text-primary hover:border-text-muted/30"
-                  }`}
-                >
-                  References ({paper.citations.length})
-                </button>
-              )}
-            </div>
-          </aside>
-        )}
-
-        {/* Main content */}
-        <main className="flex-1 min-w-0">
-          {/* Paper header */}
-          <header className="mb-8 pb-8 border-b border-border">
-            <div className="flex items-center gap-2 text-[10px] text-text-muted uppercase tracking-widest mb-3">
-              <span className="text-accent-warm">{paper.field}</span>
-              <span>·</span>
-              <span>{paper.year}</span>
-              <span>·</span>
-              <span>{paper.citationCount.toLocaleString()} citations</span>
-              {paper.contentSource === "full" && (
-                <>
-                  <span>·</span>
-                  <span className="text-accent-sage">Full text available</span>
-                </>
-              )}
-            </div>
-            <h1 className="font-serif text-2xl text-text-primary leading-snug mb-3">{paper.title}</h1>
-            <p className="text-sm text-text-muted mb-4">{paper.authors.join(", ")}</p>
-            <div className="flex items-center gap-3">
-              {paper.arxivUrl && (
-                <a href={paper.arxivUrl} target="_blank" rel="noopener noreferrer" className="text-xs uppercase tracking-wider px-3 py-1.5 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all">
-                  View on arXiv
-                </a>
-              )}
-              {paper.pdfUrl && (
-                <a href={paper.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs uppercase tracking-wider px-3 py-1.5 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all">
-                  Open PDF
-                </a>
-              )}
-              {paper.doi && (
-                <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer" className="text-xs uppercase tracking-wider px-3 py-1.5 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all">
-                  DOI
-                </a>
-              )}
-            </div>
-          </header>
-
-          {/* Paper sections */}
-          {sections.map((section) => (
-            <section
-              key={section.heading}
-              id={`section-${section.heading.replace(/\s+/g, "-")}`}
-              className="mb-6 border border-border bg-bg-surface overflow-hidden"
-            >
-              <button
-                onClick={() => toggleSection(section.heading)}
-                className="w-full flex items-center justify-between px-4 py-3 hover:bg-accent-warm/[0.02] transition-colors text-left"
-              >
-                <h2 className="font-serif text-sm text-text-primary">{section.heading || "Section"}</h2>
-                <svg
-                  width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-                  className={`text-text-muted transition-transform ${expandedSections.has(section.heading) ? "rotate-180" : ""}`}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              {expandedSections.has(section.heading) && (
-                <div className="px-4 pb-4">
-                  <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">{section.body}</p>
-                </div>
-              )}
-            </section>
+    <Page>
+      <BackLink />
+      <header className="mb-10 max-w-[52rem]">
+        <h1 className="font-serif text-[1.75rem] leading-tight text-text-primary md:text-[2rem]">{paper.title}</h1>
+        <p className="mt-3 text-sm leading-relaxed text-text-secondary">{byline(paper, Infinity)}</p>
+        {paper.field && <p className="mt-1 text-sm text-text-muted">{paper.field}</p>}
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <NotebookButton paper={paper} variant="default" />
+          <AddToGraphButton paper={paper} />
+          {links.map((l) => (
+            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost" })}>
+              {l.label}
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
           ))}
+        </div>
+      </header>
 
-          {/* Citations section */}
-          {paper.citations?.length > 0 && (
-            <section id="section-References" className="mb-6 border border-border bg-bg-surface overflow-hidden">
-              <button
-                onClick={() => toggleSection("References")}
-                className="w-full flex items-center justify-between px-4 py-3 hover:bg-accent-warm/[0.02] transition-colors text-left"
-              >
-                <h2 className="font-serif text-sm text-text-primary">References ({paper.citations.length})</h2>
-                <svg
-                  width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-                  className={`text-text-muted transition-transform ${expandedSections.has("References") ? "rotate-180" : ""}`}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              {expandedSections.has("References") && (
-                <div className="px-4 pb-4 space-y-2">
-                  {paper.citations.map((cit, i) => (
-                    <div key={i} className="text-xs text-text-muted leading-relaxed border-l-2 border-border pl-3 py-1">
-                      <span className="text-[10px] text-text-muted/50 mr-2">[{i + 1}]</span>
-                      {cit.text}
-                    </div>
-                  ))}
-                </div>
-              )}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] lg:gap-14">
+        <article className="min-w-0">
+          {paper.abstract && (
+            <section id="abstract">
+              <h2 className="mb-2 font-serif text-xl">Abstract</h2>
+              <p className="text-base leading-relaxed text-text-secondary">{paper.abstract}</p>
             </section>
           )}
 
-          {/* No sections fallback */}
-          {sections.length === 0 && paper.abstract && (
-            <div className="border border-border bg-bg-surface p-4">
-              <h2 className="font-serif text-sm text-text-primary mb-2">Abstract</h2>
-              <p className="text-sm text-text-secondary leading-relaxed">{paper.abstract}</p>
-            </div>
+          {state === "loading" && <p role="status" className="mt-8 text-sm text-text-muted">Loading the full text…</p>}
+          {state === "failed" && (
+            <StateMessage className="mt-8" tone="error" title="The full text could not be loaded" action={
+              <Button variant="outline" onClick={() => { setState("loading"); load() }}>Try again</Button>
+            } />
           )}
-        </main>
+          {state !== "loading" && state !== "failed" && paper.sections.length === 0 && (
+            <p className="mt-6 text-sm text-text-muted">
+              {links.length ? "Only the abstract is available here. Use the links above for the full text." : "Only the abstract is available for this paper."}
+            </p>
+          )}
+
+          <div className="mt-8">
+            {paper.sections.map((section, i) => (
+              <Disclosure key={i} id={sectionId(i)} title={section.heading || `Part ${i + 1}`} defaultOpen={i === 0}>
+                <p className="whitespace-pre-line text-base leading-relaxed text-text-secondary">{section.body}</p>
+              </Disclosure>
+            ))}
+            {paper.citations.length > 0 && (
+              <Disclosure id="references" title={`References (${paper.citations.length})`}>
+                <ul className="space-y-3">
+                  {paper.citations.map((cit, i) => (
+                    <li key={i} className="text-sm leading-relaxed text-text-secondary">{cit.text}</li>
+                  ))}
+                </ul>
+              </Disclosure>
+            )}
+          </div>
+        </article>
+
+        <aside className="lg:sticky lg:top-[calc(var(--header)+2rem)] lg:max-h-[calc(100dvh-var(--header)-4rem)] lg:self-start lg:overflow-y-auto lg:p-1">
+          <PaperNotes paperId={paperId} />
+          {outline.length > 2 && (
+            <nav aria-label="Contents" className="mt-8 hidden lg:block">
+              <h2 className="mb-2 text-sm font-medium">Contents</h2>
+              <ul>
+                {outline.map((o) => (
+                  <li key={o.id}>
+                    <a
+                      href={`#${o.id}`}
+                      onClick={() => {
+                        const el = document.getElementById(o.id)
+                        if (el instanceof HTMLDetailsElement) el.open = true
+                      }}
+                      className="block py-1 text-sm leading-snug text-text-muted transition-colors hover:text-text-primary"
+                    >
+                      {o.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </aside>
       </div>
-    </div>
+    </Page>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link href="/papers" className="mb-6 inline-flex min-h-11 items-center gap-1.5 text-sm text-text-muted transition-colors hover:text-text-primary md:min-h-0">
+      <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden />
+      Paper library
+    </Link>
+  )
+}
+
+function Disclosure({ id, title, defaultOpen, children }: { id: string; title: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  return (
+    <details id={id} open={defaultOpen} className="group border-t border-border last:border-b">
+      <summary className="flex min-h-12 list-none items-center justify-between gap-4 py-2 [&::-webkit-details-marker]:hidden">
+        <h2 className="font-serif text-lg leading-snug group-hover:text-accent-warm">{title}</h2>
+        <ChevronDown className={cn("size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180")} strokeWidth={1.5} aria-hidden />
+      </summary>
+      <div className="pb-6 pt-1">{children}</div>
+    </details>
   )
 }

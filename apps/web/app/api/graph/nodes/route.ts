@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getGraph } from '@/lib/services/cognee'
+import { buildSampleGraph } from '@/lib/services/sample-graph'
 
 interface GraphNode {
   id: string
@@ -9,6 +10,8 @@ interface GraphNode {
   cluster: string
   x: number
   y: number
+  year?: number
+  field?: string
 }
 
 interface GraphEdge {
@@ -20,6 +23,7 @@ interface GraphEdge {
 interface GraphResponse {
   nodes: GraphNode[]
   edges: GraphEdge[]
+  source: 'live' | 'sample'
   metadata: {
     totalNodes: number
     totalEdges: number
@@ -46,6 +50,19 @@ function spiralPositions(count: number): { x: number; y: number }[] {
     positions.push({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
   }
   return positions
+}
+
+function toResponse(nodes: GraphNode[], edges: GraphEdge[], source: GraphResponse['source']): GraphResponse {
+  const clusters: Record<string, number> = {}
+  for (const n of nodes) {
+    clusters[n.cluster] = (clusters[n.cluster] || 0) + 1
+  }
+  return {
+    nodes,
+    edges,
+    source,
+    metadata: { totalNodes: nodes.length, totalEdges: edges.length, clusters },
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -106,22 +123,16 @@ export async function GET(request: NextRequest) {
       n.y = positions[i].y
     })
 
-    const clusters: Record<string, number> = {}
-    for (const n of nodes) {
-      clusters[n.cluster] = (clusters[n.cluster] || 0) + 1
-    }
-
-    return NextResponse.json({
-      nodes,
-      edges,
-      metadata: {
-        totalNodes: nodes.length,
-        totalEdges: edges.length,
-        clusters,
-      },
-    } satisfies GraphResponse)
+    return NextResponse.json(toResponse(nodes, edges, 'live'))
   } catch (error) {
-    console.error('Graph nodes error:', error)
-    return NextResponse.json({ error: 'Failed to fetch graph nodes' }, { status: 500 })
+    // The graph service is optional: without it, serve the bundled paper library.
+    console.error('Graph nodes error, serving bundled library:', error)
+    const { nodes, edges } = buildSampleGraph()
+    const positions = spiralPositions(nodes.length)
+    nodes.forEach((n, i) => {
+      n.x = positions[i].x
+      n.y = positions[i].y
+    })
+    return NextResponse.json(toResponse(nodes, edges, 'sample'))
   }
 }

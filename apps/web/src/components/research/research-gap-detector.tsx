@@ -1,96 +1,63 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { SearchIcon, ArrowUpRightIcon } from "@/components/ui/icons"
+import Link from "next/link"
+import { ArrowRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { htmlToText } from "@/lib/html"
 
 export function ResearchGapDetector({ content }: { content: string }) {
   const [gaps, setGaps] = useState<string[]>([])
-  const [message, setMessage] = useState<string | null>(null)
-  const [scanning, setScanning] = useState(false)
-  const [scanned, setScanned] = useState(false)
-  const router = useRouter()
+  const [status, setStatus] = useState<"idle" | "scanning" | "done" | "failed">("idle")
 
   const scanGaps = async () => {
-    if (!content.trim()) return
-    setScanning(true)
-    setScanned(true)
+    const text = htmlToText(content)
+    if (!text) return
+    setStatus("scanning")
     try {
       const res = await fetch("/api/detect/gaps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notebookContent: content }),
+        body: JSON.stringify({ notebookContent: text }),
       })
       if (!res.ok) throw new Error("API error")
       const data = await res.json()
-      setGaps(data.gaps || [])
-      setMessage(data.message || null)
+      setGaps(Array.isArray(data) ? data : data.gaps ?? [])
+      setStatus("done")
     } catch {
-      setMessage("Failed to scan. Is the server running?")
-    } finally {
-      setScanning(false)
+      setStatus("failed")
     }
   }
 
   return (
-    <div className="mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs uppercase tracking-widest text-text-muted">Research Gap Detector</h3>
-        <button
-          onClick={scanGaps}
-          disabled={scanning || !content.trim()}
-          className="group flex items-center gap-1.5 text-[10px] uppercase tracking-wider px-2.5 py-1 border border-border text-text-muted hover:text-text-primary hover:border-text-muted/30 transition-all disabled:opacity-40"
-        >
-          {scanning ? (
-            <>
-              <span className="w-2.5 h-2.5 border border-accent-warm border-t-transparent animate-spin" />
-              <span>Scanning</span>
-            </>
-          ) : (
-            <>
-              <SearchIcon className="text-text-muted group-hover:text-text-primary transition-colors" />
-              <span>Scan</span>
-            </>
-          )}
-        </button>
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-medium">Research gaps</h2>
+        <Button variant="outline" onClick={scanGaps} disabled={status === "scanning"}>
+          {status === "scanning" ? "Scanning…" : "Scan"}
+        </Button>
       </div>
-
-      {!scanned && !scanning && (
-        <p className="text-xs text-text-muted">Identify unexplored research directions</p>
-      )}
-
-      {scanning && (
-        <div className="border border-border bg-bg-surface p-3">
-          <div className="flex items-center gap-2 text-xs text-text-muted">
-            <span className="w-2.5 h-2.5 border border-accent-warm border-t-transparent animate-spin" />
-            Analyzing knowledge graph for gaps...
-          </div>
-        </div>
-      )}
-
-      {!scanning && scanned && message && !gaps.length && (
-        <div className="border border-border bg-bg-surface p-3">
-          <p className="text-xs text-text-muted">{message}</p>
-        </div>
-      )}
-
-      {gaps.length > 0 && (
-        <div className="space-y-1.5">
+      <p role="status" className={`mt-2 text-sm leading-relaxed ${status === "failed" ? "text-accent-terracotta" : "text-text-muted"}`}>
+        {status === "idle" && "Suggests directions your notes touch on that no paper in the graph covers."}
+        {status === "scanning" && "Looking for directions no paper covers."}
+        {status === "failed" && "The scan did not finish. Try again in a moment."}
+        {status === "done" && (gaps.length ? "Choose one to search for it." : "None found in these notes.")}
+      </p>
+      {status !== "failed" && gaps.length > 0 && (
+        <ul className="mt-3">
           {gaps.map((gap, i) => (
-            <button
-              key={i}
-              onClick={() => router.push(`/search?q=${encodeURIComponent(gap)}`)}
-              className="group w-full flex items-center justify-between px-3 py-2 border border-border bg-bg-surface hover:border-accent-warm/30 hover:bg-accent-warm/[0.02] transition-all text-left"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[10px] text-text-muted font-mono tabular-nums shrink-0">{String(i + 1).padStart(2, "0")}</span>
-                <span className="text-xs text-text-secondary group-hover:text-text-primary transition-colors truncate">{gap}</span>
-              </div>
-              <ArrowUpRightIcon className="text-text-muted group-hover:text-accent-warm shrink-0 ml-2" />
-            </button>
+            <li key={i}>
+              <Link
+                href={`/search?q=${encodeURIComponent(gap)}`}
+                className="group flex min-h-11 items-center justify-between gap-3 border-t border-border py-2 text-sm leading-snug text-text-secondary transition-colors hover:text-text-primary"
+              >
+                {gap}
+                <ArrowRight className="size-4 shrink-0 text-text-muted group-hover:text-accent-warm" strokeWidth={1.5} aria-hidden />
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   )
 }

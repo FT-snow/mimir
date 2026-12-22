@@ -1,11 +1,10 @@
-"use client";
-
+import { Suspense } from "react";
 import { ChatPanel } from "@/components/ai/ChatPanel";
 
 export default function AIPage() {
   return (
-    <div className="flex flex-col h-screen w-full bg-bg-primary">
+    <Suspense>
       <ChatPanel />
-    </div>
+    </Suspense>
   );
 }
