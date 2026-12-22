@@ -96,7 +96,7 @@ function NotebooksContent() {
       <PageHeader
         title="Notebooks"
         description={DESCRIPTION}
-        actions={!showNew && <Button disabled={!workspaceId} onClick={() => setShowNew(true)}>New notebook</Button>}
+        actions={!showNew && notebooks?.length !== 0 && <Button disabled={!workspaceId} onClick={() => setShowNew(true)}>New notebook</Button>}
       />
 
       {showNew && (

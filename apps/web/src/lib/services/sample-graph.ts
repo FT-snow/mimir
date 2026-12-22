@@ -38,8 +38,11 @@ export function buildSampleGraph(): { nodes: SampleNode[]; edges: SampleEdge[] }
     nodes.push({ id: fieldId(field), label: field, type: 'field', degree: 0, cluster: field, x: 0, y: 0 })
   }
 
+  // The bundled data links some pairs more than once. One link per pair keeps every count in the app the same.
+  const pairs = new Map(syntheticEdges.map((e) => [[e.source, e.target].sort().join('|'), e]))
+
   const edges: SampleEdge[] = [
-    ...syntheticEdges,
+    ...pairs.values(),
     ...fallbackPapers.map((p) => ({ source: p.id, target: fieldId(p.field), label: 'in_field' })),
   ]
 

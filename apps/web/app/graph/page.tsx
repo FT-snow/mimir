@@ -148,7 +148,7 @@ function GraphExplorer({ data }: { data: GraphData }) {
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center md:bottom-6">
-        <div className="flex w-full flex-wrap items-center justify-center gap-x-3 border-t border-border bg-bg-secondary px-2 md:w-auto md:rounded-md md:border md:px-3">
+        <div className="flex w-full items-center justify-between border-t border-border bg-bg-secondary px-2 md:w-auto md:gap-3 md:rounded-md md:border md:px-3">
           <div role="group" aria-label="Show" className="flex">
             {filters.map((t) => {
               const count = counts[t.key] ?? 0
@@ -170,7 +170,7 @@ function GraphExplorer({ data }: { data: GraphData }) {
                     <span aria-hidden className="size-2 rounded-full" style={{ background: NODE_COLORS[t.key] }} />
                   )}
                   {t.label}
-                  <span className="tabular-nums text-text-muted">{count.toLocaleString("en")}</span>
+                  <span className="hidden tabular-nums text-text-muted md:inline">{count.toLocaleString("en")}</span>
                 </button>
               )
             })}

@@ -1,4 +1,5 @@
-import { fallbackPapers, syntheticEdges } from "@/lib/services/fallback-papers"
+import { fallbackPapers } from "@/lib/services/fallback-papers"
+import { buildSampleGraph } from "@/lib/services/sample-graph"
 
 export type MeshPaper = { id: string; title: string; byline: string; x: number; y: number; r: number; links: number[] }
 
@@ -11,7 +12,9 @@ export const MESH_HEIGHT = 800
  */
 export function layoutMesh(): { papers: MeshPaper[]; edges: [number, number][] } {
   const index = new Map(fallbackPapers.map((p, i) => [p.id, i]))
-  const edges = syntheticEdges.map((e): [number, number] => [index.get(e.source)!, index.get(e.target)!])
+  const edges = buildSampleGraph()
+    .edges.filter((e) => index.has(e.source) && index.has(e.target))
+    .map((e): [number, number] => [index.get(e.source)!, index.get(e.target)!])
   const n = fallbackPapers.length
   const links: Set<number>[] = Array.from({ length: n }, () => new Set())
   for (const [a, b] of edges) {

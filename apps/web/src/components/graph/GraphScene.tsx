@@ -20,7 +20,7 @@ export type GraphSceneProps = {
 }
 
 const FOV = 40
-const VIEW_DIRECTION = new THREE.Vector3(0, 0.75, 1).normalize()
+const VIEW_DIRECTION = new THREE.Vector3(0, 1.05, 1).normalize()
 
 /** Places the camera so the whole spiral fits, whatever the number of nodes and the shape of the screen. */
 function FitCamera({ nodeCount }: { nodeCount: number }) {
@@ -61,7 +61,7 @@ export default function GraphScene({
       }}
       dpr={[1, 2]}
       camera={{ position: [0, 16, 22], fov: FOV }}
-      raycaster={{ params: { Points: { threshold: 0.22 } } as THREE.RaycasterParameters }}
+      raycaster={{ params: { Points: { threshold: 0.35 } } as THREE.RaycasterParameters }}
       onPointerMissed={() => onSelect(null)}
       style={{ width: "100%", height: "100%", touchAction: "none" }}
       aria-label="3D graph of papers. The same papers are listed on the Paper library page."

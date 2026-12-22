@@ -8,7 +8,7 @@ import { NODE_COLORS, type GraphEdge, type GraphNode } from "@/lib/graph-data"
 
 type PositionedNode = GraphNode & { x: number; y: number; z: number }
 
-export const SPIRAL_SCALE = 0.5
+export const SPIRAL_SCALE = 0.7
 
 const COLORS: Record<string, THREE.Color> = {
   paper: new THREE.Color(NODE_COLORS.paper),
@@ -18,6 +18,7 @@ const COLORS: Record<string, THREE.Color> = {
 
 const NODE_VERTEX_SHADER = `
   uniform float uProgress;
+  uniform float uPixelRatio;
   attribute float aSize;
   attribute float aHighlight;
   attribute vec3 aColor;
@@ -28,8 +29,7 @@ const NODE_VERTEX_SHADER = `
     vec3 pos = position * uProgress;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     float boost = aHighlight > 2.5 ? 2.0 : (aHighlight > 1.5 ? 1.4 : 1.0);
-    gl_PointSize = aSize * boost * (250.0 / -mvPosition.z);
-    gl_PointSize = clamp(gl_PointSize, 2.0, 60.0);
+    gl_PointSize = uPixelRatio * clamp(aSize * boost * (110.0 / -mvPosition.z), 3.0, 40.0);
     gl_Position = projectionMatrix * mvPosition;
     vColor = aColor;
     vHighlight = aHighlight;
@@ -42,7 +42,7 @@ const NODE_FRAGMENT_SHADER = `
 
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
-    float alpha = 1.0 - smoothstep(0.3, 0.5, d);
+    float alpha = 1.0 - smoothstep(0.44, 0.5, d);
     if (alpha < 0.01) discard;
     float brightness = 1.0;
     vec3 col = vColor;
@@ -105,14 +105,17 @@ export default function GraphNodes({
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 
-  const nodeUniforms = useRef({
+  const [nodeUniforms] = useState(() => ({
     uProgress: { value: 0 },
-  })
-  const edgeUniforms = useRef({
+    uPixelRatio: { value: 1 },
+  }))
+  const [edgeUniforms] = useState(() => ({
     uProgress: { value: 0 },
     uColor: { value: new THREE.Color("#D4A574") },
     uEdgeDensity: { value: 1.0 },
-  })
+  }))
+  const nodeMaterial = useRef<THREE.ShaderMaterial>(null)
+  const edgeMaterial = useRef<THREE.ShaderMaterial>(null)
   const progress = useRef(0)
 
   const connectedIds = useMemo(() => {
@@ -294,17 +297,17 @@ export default function GraphNodes({
     attr.needsUpdate = true
   }, [selectedId, visibleEdges, nodeMap, edgeGeometry])
 
-  useEffect(() => {
-    const total = visibleEdges.length
-    edgeUniforms.current.uEdgeDensity.value = Math.max(0.08, 1.0 - total / 2000)
-  }, [visibleEdges])
-
-  useFrame(() => {
-    if (progress.current < 1) {
-      progress.current = reducedMotion ? 1 : Math.min(progress.current + 0.04, 1)
-      const p = easeOutCubic(progress.current)
-      nodeUniforms.current.uProgress.value = p
-      edgeUniforms.current.uProgress.value = p
+  // Written through the materials: R3F copies the uniforms prop, so changing the original object has no effect.
+  useFrame(({ gl }) => {
+    if (progress.current < 1) progress.current = reducedMotion ? 1 : Math.min(progress.current + 0.04, 1)
+    const p = easeOutCubic(progress.current)
+    if (nodeMaterial.current) {
+      nodeMaterial.current.uniforms.uProgress.value = p
+      nodeMaterial.current.uniforms.uPixelRatio.value = gl.getPixelRatio()
+    }
+    if (edgeMaterial.current) {
+      edgeMaterial.current.uniforms.uProgress.value = p
+      edgeMaterial.current.uniforms.uEdgeDensity.value = Math.max(0.08, 1.0 - visibleEdges.length / 2000)
     }
   })
 
@@ -324,7 +327,8 @@ export default function GraphNodes({
         frustumCulled={false}
       >
         <shaderMaterial
-          uniforms={nodeUniforms.current}
+          ref={nodeMaterial}
+          uniforms={nodeUniforms}
           vertexShader={NODE_VERTEX_SHADER}
           fragmentShader={NODE_FRAGMENT_SHADER}
           transparent
@@ -335,7 +339,8 @@ export default function GraphNodes({
       {showEdges && edgeGeometry && (
         <lineSegments geometry={edgeGeometry} frustumCulled={false}>
           <shaderMaterial
-            uniforms={edgeUniforms.current}
+            ref={edgeMaterial}
+            uniforms={edgeUniforms}
             vertexShader={EDGE_VERTEX_SHADER}
             fragmentShader={EDGE_FRAGMENT_SHADER}
             transparent
